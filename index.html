@@ -1043,10 +1043,21 @@
     }
 
     // -------------------- FIREBASE ONLINE MULTIPLAYER --------------------
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyD0sTtToYOU9BrLUKxmqgx9VZMqpwzT2Tc",
+      authDomain: "aquatic-test.firebaseapp.com",
+      projectId: "aquatic-test",
+      storageBucket: "aquatic-test.firebasestorage.app",
+      messagingSenderId: "440061435344",
+      appId: "1:440061435344:web:f5942ebe1db7dc0fe2add5",
+      measurementId: "G-T6ZR45VNYX"
+    };
+
     async function initFirebase() {
       try {
-        if (typeof __firebase_config === 'undefined') return false;
-        const cfg = JSON.parse(__firebase_config);
+        const cfg = (typeof __firebase_config !== 'undefined')
+          ? JSON.parse(__firebase_config)
+          : MANUAL_FIREBASE_CONFIG;
         const app = initializeApp(cfg);
         auth = getAuth(app);
         db = getFirestore(app);
