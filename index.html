@@ -1337,7 +1337,90 @@
       document.getElementById('joinBox').classList.toggle('hidden');
     };
     document.getElementById('btnCreateRoom').onclick = () => {
-      showToast('Room setup ready! Connect your Firebase config to sync 50+ students online.');
+      stopSimulation();
+      gameMode = 'online';
+      isHost = true;
+      currentRoomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+      myUserId = 'host-1';
+      myName = 'Host';
+      finishedOrder = [];
+      players = [
+        { id: myUserId, name: 'Host', pos: 1, correct: 0, total: 0, color: PLAYER_COLORS[0] }
+      ];
+
+      document.getElementById('displayRoomCode').textContent = currentRoomCode;
+      document.getElementById('roleBadge').textContent = 'Host 👑';
+      document.getElementById('playerCount').textContent = String(players.length);
+      document.getElementById('roomInfoBar').classList.remove('hidden');
+      document.getElementById('btnHostStartRound').classList.remove('hidden');
+      document.getElementById('btnHostResolveRound').classList.add('hidden');
+      document.getElementById('btnBankSoal').classList.remove('hidden');
+      document.getElementById('btnAnswerAction').disabled = false;
+      document.getElementById('turnStatusText').innerHTML = `Room <strong>${currentRoomCode}</strong> created! Share the code or click <strong>Start Next Round</strong>.`;
+
+      renderTokens();
+      showToast(`Room ${currentRoomCode} created!`);
+    };
+    document.getElementById('btnJoinRoom').onclick = () => {
+      const name = document.getElementById('inputPlayerName').value.trim();
+      const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+      if (!name || !code) {
+        showToast('Please enter both your name and a room code.');
+        return;
+      }
+
+      stopSimulation();
+      gameMode = 'online';
+      currentRoomCode = code;
+
+      if (!isHost) {
+        myUserId = 'player-' + Math.random().toString(36).substring(2, 6);
+        myName = name;
+        players.push({
+          id: myUserId,
+          name,
+          pos: 1,
+          correct: 0,
+          total: 0,
+          color: PLAYER_COLORS[players.length % PLAYER_COLORS.length]
+        });
+        document.getElementById('roleBadge').textContent = 'Player';
+        document.getElementById('btnHostStartRound').classList.add('hidden');
+        document.getElementById('btnHostResolveRound').classList.add('hidden');
+      } else {
+        // Host testing a player join in the same tab
+        players.push({
+          id: 'player-' + Math.random().toString(36).substring(2, 6),
+          name,
+          pos: 1,
+          correct: 0,
+          total: 0,
+          color: PLAYER_COLORS[players.length % PLAYER_COLORS.length]
+        });
+      }
+
+      document.getElementById('displayRoomCode').textContent = currentRoomCode;
+      document.getElementById('playerCount').textContent = String(players.length);
+      document.getElementById('roomInfoBar').classList.remove('hidden');
+      document.getElementById('joinBox').classList.add('hidden');
+      document.getElementById('btnAnswerAction').disabled = false;
+      document.getElementById('turnStatusText').innerHTML = `<strong>${name}</strong> joined Room <strong>${currentRoomCode}</strong>!`;
+      document.getElementById('inputPlayerName').value = '';
+
+      renderTokens();
+      showToast(`${name} joined Room ${currentRoomCode}!`);
+    };
+    document.getElementById('btnHostStartRound').onclick = () => {
+      if (gameMode !== 'online' || !isHost) return;
+      document.getElementById('btnHostResolveRound').classList.remove('hidden');
+      openQuizModal();
+      showToast(`Round started for Room ${currentRoomCode}!`);
+    };
+    document.getElementById('btnHostResolveRound').onclick = () => {
+      if (gameMode !== 'online' || !isHost) return;
+      document.getElementById('btnHostResolveRound').classList.add('hidden');
+      renderTokens();
+      showToast('Round resolved! Check the Leaderboard.');
     };
     document.getElementById('btnJoinRoom').onclick = () => {
       showToast('Join room ready! Connect your Firebase config to sync 50+ students online.');
