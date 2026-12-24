@@ -341,6 +341,7 @@
     let simInterval = null;
     let simRound = 0;
     let finishedOrder = []; // stores player IDs in the order they reach Tile 100
+    let roomChannel = null; // Real-time cross-tab sync via BroadcastChannel
     let scene, camera, renderer, controls;
     let boardGroup, tokensGroup, decorGroup;
     let tilePositions = {}; // tileNum -> THREE.Vector3 (top surface center)
@@ -1336,6 +1337,50 @@
     document.getElementById('btnShowJoin').onclick = () => {
       document.getElementById('joinBox').classList.toggle('hidden');
     };
+
+    function getRoomStorageKey(code) {
+      return `slide_race_room_${code}`;
+    }
+
+    function saveRoomState() {
+      if (!currentRoomCode) return;
+      const state = { code: currentRoomCode, players, finishedOrder };
+      try { localStorage.setItem(getRoomStorageKey(currentRoomCode), JSON.stringify(state)); } catch (e) {}
+    }
+
+    function broadcastRoom(msg) {
+      if (roomChannel) roomChannel.postMessage(msg);
+    }
+
+    function setupRoomChannel(code) {
+      if (roomChannel) {
+        try { roomChannel.close(); } catch (e) {}
+      }
+      if (typeof BroadcastChannel === 'undefined') return;
+      roomChannel = new BroadcastChannel(`slide_race_${code}`);
+      roomChannel.onmessage = (event) => {
+        const data = event.data;
+        if (!data || data.code !== currentRoomCode) return;
+
+        if (isHost && data.type === 'PLAYER_JOIN') {
+          if (!players.some(p => p.id === data.player.id)) {
+            players.push(data.player);
+            document.getElementById('playerCount').textContent = String(players.length);
+            document.getElementById('turnStatusText').innerHTML = `🎉 <strong>${data.player.name}</strong> joined Room <strong>${currentRoomCode}</strong>!`;
+            renderTokens();
+            showToast(`${data.player.name} joined your room!`);
+          }
+          saveRoomState();
+          broadcastRoom({ type: 'SYNC_STATE', code: currentRoomCode, players, finishedOrder });
+        } else if (!isHost && data.type === 'SYNC_STATE') {
+          players = data.players || players;
+          finishedOrder = data.finishedOrder || finishedOrder;
+          document.getElementById('playerCount').textContent = String(players.length);
+          renderTokens();
+        }
+      };
+    }
+
     document.getElementById('btnCreateRoom').onclick = () => {
       stopSimulation();
       gameMode = 'online';
@@ -1347,6 +1392,9 @@
       players = [
         { id: myUserId, name: 'Host', pos: 1, correct: 0, total: 0, color: PLAYER_COLORS[0] }
       ];
+
+      setupRoomChannel(currentRoomCode);
+      saveRoomState();
 
       document.getElementById('displayRoomCode').textContent = currentRoomCode;
       document.getElementById('roleBadge').textContent = 'Host 👑';
@@ -1374,29 +1422,47 @@
       currentRoomCode = code;
 
       if (!isHost) {
+        // Load existing room state if available in localStorage
+        try {
+          const saved = localStorage.getItem(getRoomStorageKey(code));
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            players = parsed.players || [];
+            finishedOrder = parsed.finishedOrder || [];
+          }
+        } catch (e) {}
+
         myUserId = 'player-' + Math.random().toString(36).substring(2, 6);
         myName = name;
-        players.push({
+        const newPlayer = {
           id: myUserId,
           name,
           pos: 1,
           correct: 0,
           total: 0,
           color: PLAYER_COLORS[players.length % PLAYER_COLORS.length]
-        });
+        };
+        players.push(newPlayer);
+        setupRoomChannel(code);
+        saveRoomState();
+        broadcastRoom({ type: 'PLAYER_JOIN', code, player: newPlayer });
+
         document.getElementById('roleBadge').textContent = 'Player';
         document.getElementById('btnHostStartRound').classList.add('hidden');
         document.getElementById('btnHostResolveRound').classList.add('hidden');
       } else {
         // Host testing a player join in the same tab
-        players.push({
+        const newPlayer = {
           id: 'player-' + Math.random().toString(36).substring(2, 6),
           name,
           pos: 1,
           correct: 0,
           total: 0,
           color: PLAYER_COLORS[players.length % PLAYER_COLORS.length]
-        });
+        };
+        players.push(newPlayer);
+        saveRoomState();
+        broadcastRoom({ type: 'SYNC_STATE', code: currentRoomCode, players, finishedOrder });
       }
 
       document.getElementById('displayRoomCode').textContent = currentRoomCode;
