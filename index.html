@@ -60,28 +60,6 @@
     @media (max-width: 640px) {
       #boardContainer { height: 55vh; min-height: 360px; }
     }
-    #boardContainer {
-      position: relative;
-      width: 100%;
-      height: 540px;
-      border-radius: 1.5rem;
-      overflow: hidden;
-      background: linear-gradient(180deg, #a5f3fc 0%, #bae6fd 45%, #fce7f3 100%);
-      box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.35);
-      border: 4px solid rgba(255, 255, 255, 0.9);
-      cursor: grab;
-      touch-action: none;
-    }
-    #boardContainer:active { cursor: grabbing; }
-    #boardContainer canvas {
-      display: block;
-      width: 100% !important;
-      height: 100% !important;
-      outline: none;
-    }
-    @media (max-width: 640px) {
-      #boardContainer { height: 380px; }
-    }
     .btn-game {
       transition: transform 0.12s ease, box-shadow 0.12s ease;
       box-shadow: 0 4px 0 rgba(15, 23, 42, 0.15);
@@ -323,11 +301,10 @@
       { q: 'Water boils at what temperature (°C)?', opts: ['90°C', '100°C', '110°C', '80°C'], a: 1 },
       { q: 'How many sides does a hexagon have?', opts: ['5', '6', '7', '8'], a: 1 }
     ];
-    // Track correct & wrong counts per question text for Analytics
     let questionStats = {};
 
     // ==================== GAME STATE ====================
-    let gameMode = 'idle'; // 'idle' | 'local' | 'online'
+    let gameMode = 'idle'; // 'idle' | 'local' | 'online' | 'sim'
     let isHost = false;
     let myUserId = 'local-player';
     let myName = 'You';
@@ -337,18 +314,16 @@
     let quizTimerInterval = null;
     let quizStartTime = 0;
     let currentQuestionIdx = 0;
-    let onlineUnsub = null;
     let simInterval = null;
     let simRound = 0;
-    let finishedOrder = []; // stores player IDs in the order they reach Tile 100
-    let roomChannel = null; // Real-time cross-tab sync via BroadcastChannel
+    let finishedOrder = [];
+    let roomChannel = null;
     let scene, camera, renderer, controls;
     let boardGroup, tokensGroup, decorGroup;
-    let tilePositions = {}; // tileNum -> THREE.Vector3 (top surface center)
-    let tokenMeshes = {};   // playerId -> { group, targetPos, currentTile, anim }
-    let ladderCurves = {};  // fromTile -> THREE.LineCurve3
-    let snakeCurves = {};   // fromTile -> { curve, color }
-    let activeBulges = [];  // animated gulp bulges traveling inside snakes
+    let tilePositions = {};
+    let tokenMeshes = {};
+    let ladderCurves = {};
+    let snakeCurves = {};
     let floatingClouds = [];
     let trophyMesh = null;
 
@@ -477,7 +452,6 @@
           controls.update();
         }
 
-        // Lighting
         const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.9);
         scene.add(hemi);
 
@@ -561,7 +535,6 @@
         decorGroup.add(tree);
       });
 
-      // Soft Floating Clouds
       const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
       for (let i = 0; i < 6; i++) {
         const cloud = new THREE.Group();
@@ -589,7 +562,6 @@
         const isStart = (num === 1);
         const isFinish = (num === TOTAL_TILES);
 
-        // Multi-layered terrace elevation: 10 distinct tiers (1-10 lowest ... 91-100 summit)
         const tier = Math.floor((num - 1) / 10);
         const height = 0.36 + tier * 0.34 + (isFinish ? 0.3 : 0) + (LADDERS[num] ? 0.06 : 0);
         const colorHex = isStart ? '#6ee7b7' : isFinish ? '#fde047' : paletteHex[(row * 3 + col) % paletteHex.length];
@@ -682,14 +654,12 @@
       ladderCurves = {};
       snakeCurves = {};
 
-      // Store ladder paths for climb animations
       Object.entries(LADDERS).forEach(([from, to]) => {
         const p1 = tilePositions[Number(from)].clone().add(new THREE.Vector3(0, 0.12, 0));
         const p2 = tilePositions[Number(to)].clone().add(new THREE.Vector3(0, 0.12, 0));
         ladderCurves[Number(from)] = new THREE.LineCurve3(p1, p2);
       });
 
-      // Build cute 3D Snakes instead of plain tubes
       Object.entries(SLIDES).forEach(([from, to], idx) => {
         const p1 = tilePositions[Number(from)].clone().add(new THREE.Vector3(0, 0.28, 0));
         const p2 = tilePositions[Number(to)].clone().add(new THREE.Vector3(0, 0.18, 0));
@@ -711,13 +681,11 @@
         const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.32, metalness: 0.12 });
         const stripeMat = new THREE.MeshStandardMaterial({ color: stripeColor, roughness: 0.38, metalness: 0.08 });
 
-        // Curved body tube
         const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.2, 12, false), bodyMat);
         tube.castShadow = true;
         tube.receiveShadow = true;
         snakeGroup.add(tube);
 
-        // Pastel rings along the snake body
         for (let r = 1; r <= 7; r++) {
           const t = r / 8;
           const pt = curve.getPointAt(t);
@@ -728,14 +696,12 @@
           snakeGroup.add(ring);
         }
 
-        // Cute sculpted Snake Head at the top tile (from)
         const headGroup = new THREE.Group();
         const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), bodyMat);
         headMesh.scale.set(1.05, 0.82, 1.25);
         headMesh.castShadow = true;
         headGroup.add(headMesh);
 
-        // Eyes
         const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
         const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
         [-0.14, 0.14].forEach(ex => {
@@ -747,7 +713,6 @@
           headGroup.add(pupil);
         });
 
-        // Tiny forked tongue
         const tongueMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 });
         const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.02, 0.24), tongueMat);
         tongue.position.set(0, -0.06, 0.42);
@@ -759,7 +724,6 @@
         headGroup.lookAt(p1.clone().add(awayDir));
         snakeGroup.add(headGroup);
 
-        // Tail tip cone at the bottom tile (to)
         const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 12), bodyMat);
         tailTip.position.copy(p2);
         const tailTan = curve.getTangentAt(0.98);
@@ -792,7 +756,6 @@
         }
       });
 
-      // Group players by tile so crowded tiles arrange cleanly in a grid
       const byTile = {};
       players.forEach(p => {
         const t = Math.min(TOTAL_TILES, Math.max(1, p.pos || 1));
@@ -847,7 +810,6 @@
         return `${Math.round(((p.correct || 0) / total) * 100)}%`;
       };
 
-      // 1. Animated Top 3 Podium
       const podium = document.getElementById('podiumContainer');
       if (podium) {
         if (sorted.length === 0) {
@@ -877,7 +839,6 @@
         }
       }
 
-      // 2. Full Rankings List
       const list = document.getElementById('leaderboardList');
       if (list) {
         list.innerHTML = '';
@@ -900,7 +861,6 @@
         });
       }
 
-      // 3. Question Analytics & Pie Charts
       renderQuestionAnalytics();
     }
 
@@ -924,7 +884,6 @@
         const correctPct = total > 0 ? Math.round((st.correct / total) * 100) : 0;
         const wrongPct = total > 0 ? 100 - correctPct : 0;
 
-        // SVG Pie Chart slice calculation
         const r = 24;
         const circ = 2 * Math.PI * r;
         const correctDash = total > 0 ? (correctPct / 100) * circ : 0;
@@ -952,11 +911,7 @@
         grid.appendChild(card);
       });
 
-      if (worstQ) {
-        badge.textContent = `Most Wrong: ${worstQ}`;
-      } else {
-        badge.textContent = 'No wrong answers yet';
-      }
+      badge.textContent = worstQ ? `Most Wrong: ${worstQ}` : 'No wrong answers yet';
     }
 
     function onResize() {
@@ -998,9 +953,6 @@
               item.anim = null;
             }
           } else if (item.anim.type === 'snake') {
-            // Phase 1: gulp into mouth (0..0.15)
-            // Phase 2: moving bulge travels down body (0.15..0.85)
-            // Phase 3: pop out at tail (0.85..1.0)
             if (p < 0.15) {
               const s = 1 - (p / 0.15);
               item.group.scale.setScalar(Math.max(0.05, s * item.anim.baseScale));
@@ -1026,9 +978,7 @@
             if (p >= 1) {
               item.group.visible = true;
               item.group.scale.setScalar(item.anim.baseScale);
-              if (item.anim.bulgeMesh) {
-                boardGroup.remove(item.anim.bulgeMesh);
-              }
+              if (item.anim.bulgeMesh) boardGroup.remove(item.anim.bulgeMesh);
               item.anim = null;
             }
           }
@@ -1085,19 +1035,15 @@
         let specialEvents = [];
 
         players.forEach(p => {
-          // Skip players who already finished
           if (finishedOrder.includes(p.id) || finishedOrder.length >= 3) return;
-
           p.total++;
-          const isCorrect = Math.random() > 0.28; // ~72% correct rate
+          const isCorrect = Math.random() > 0.28;
           if (isCorrect) {
             p.correct++;
             questionStats[q.q].correct++;
             const steps = Math.floor(Math.random() * 5) + 1;
             const msg = applyMoveWithLaddersAndSlides(p, steps);
-            if (msg.includes('🪜') || msg.includes('🐍')) {
-              specialEvents.push(msg);
-            }
+            if (msg.includes('🪜') || msg.includes('🐍')) specialEvents.push(msg);
             if (p.pos >= TOTAL_TILES) {
               finishedOrder.push(p.id);
               showToast(`🏅 #${finishedOrder.length} ${p.name} finished!`, 3000);
@@ -1148,7 +1094,6 @@
       document.getElementById('btnBankSoal').classList.remove('hidden');
       renderTokens();
       showToast('Local vs Bot started! Good luck!');
-      // Auto-open the first question right away
       setTimeout(() => {
         if (gameMode === 'local') openQuizModal();
       }, 650);
@@ -1240,57 +1185,72 @@
       const q = questions[currentQuestionIdx];
       const elapsed = (Date.now() - quizStartTime) / 1000;
       const isCorrect = choiceIdx === q.a;
-      const player = players[0];
+      const player = players.find(p => p.id === myUserId) || players[0];
       player.total = (player.total || 0) + 1;
 
-      // Record analytics for this question
       if (!questionStats[q.q]) questionStats[q.q] = { correct: 0, wrong: 0 };
       if (isCorrect) {
         player.correct = (player.correct || 0) + 1;
         questionStats[q.q].correct++;
+        const steps = elapsed < 3 ? 5 : elapsed < 6 ? 4 : elapsed < 8 ? 3 : 2;
+        const msg = applyMoveWithLaddersAndSlides(player, steps);
+        document.getElementById('quizFeedback').textContent = `✅ Correct! ${msg}`;
       } else {
         questionStats[q.q].wrong++;
+        document.getElementById('quizFeedback').textContent = `❌ Wrong! Correct answer: ${q.opts[q.a]}`;
       }
 
       renderTokens();
+
+      if (gameMode === 'online' && currentRoomCode) {
+        saveRoomState();
+        broadcastRoom({
+          type: 'PLAYER_MOVE',
+          code: currentRoomCode,
+          playerId: player.id,
+          player,
+          finished: player.pos >= TOTAL_TILES
+        });
+      }
 
       setTimeout(() => {
         document.getElementById('quizModal').classList.add('hidden');
         if (player.pos >= TOTAL_TILES) {
           if (!finishedOrder.includes(player.id)) finishedOrder.push(player.id);
-          document.getElementById('turnStatusText').innerHTML = '🏆 <strong>You reached Tile 100 and WON!</strong>';
+          document.getElementById('turnStatusText').innerHTML = `🏆 <strong>${player.name} reached Tile 100 and WON!</strong>`;
           document.getElementById('btnAnswerAction').disabled = true;
           renderLeaderboard();
           document.getElementById('leaderboardModal').classList.remove('hidden');
           return;
         }
-        // Bot takes a turn
-        const bot = players[1];
-        bot.total = (bot.total || 0) + 1;
-        const botCorrect = Math.random() > 0.3;
-        if (botCorrect) {
-          bot.correct = (bot.correct || 0) + 1;
-          const bSteps = Math.floor(Math.random() * 4) + 1;
-          const bMsg = applyMoveWithLaddersAndSlides(bot, bSteps);
-          showToast(`Bot: ${bMsg}`);
-        } else {
-          showToast('Pastel Bot missed the question!');
-        }
-        renderTokens();
-        if (bot.pos >= TOTAL_TILES) {
-          if (!finishedOrder.includes(bot.id)) finishedOrder.push(bot.id);
-          document.getElementById('turnStatusText').innerHTML = '🤖 <strong>Pastel Bot reached Tile 100!</strong>';
-          document.getElementById('btnAnswerAction').disabled = true;
-          renderLeaderboard();
-          document.getElementById('leaderboardModal').classList.remove('hidden');
-          return;
-        }
-        // Auto-open the next question after a short pause so players can watch the move
-        setTimeout(() => {
-          if (gameMode === 'local' && player.pos < TOTAL_TILES && bot.pos < TOTAL_TILES) {
-            openQuizModal();
+
+        if (gameMode === 'local') {
+          const bot = players[1];
+          bot.total = (bot.total || 0) + 1;
+          const botCorrect = Math.random() > 0.3;
+          if (botCorrect) {
+            bot.correct = (bot.correct || 0) + 1;
+            const bSteps = Math.floor(Math.random() * 4) + 1;
+            const bMsg = applyMoveWithLaddersAndSlides(bot, bSteps);
+            showToast(`Bot: ${bMsg}`);
+          } else {
+            showToast('Pastel Bot missed the question!');
           }
-        }, 1200);
+          renderTokens();
+          if (bot.pos >= TOTAL_TILES) {
+            if (!finishedOrder.includes(bot.id)) finishedOrder.push(bot.id);
+            document.getElementById('turnStatusText').innerHTML = '🤖 <strong>Pastel Bot reached Tile 100!</strong>';
+            document.getElementById('btnAnswerAction').disabled = true;
+            renderLeaderboard();
+            document.getElementById('leaderboardModal').classList.remove('hidden');
+            return;
+          }
+          setTimeout(() => {
+            if (gameMode === 'local' && player.pos < TOTAL_TILES && bot.pos < TOTAL_TILES) {
+              openQuizModal();
+            }
+          }, 1200);
+        }
       }, 950);
     }
 
@@ -1316,6 +1276,84 @@
       });
     }
 
+    // ==================== MULTIPLAYER CROSS-TAB SYNC ====================
+    function getRoomStorageKey(code) { return `slide_race_room_${code}`; }
+    function getRoomEventKey(code) { return `slide_race_event_${code}`; }
+
+    function saveRoomState() {
+      if (!currentRoomCode) return;
+      const state = { code: currentRoomCode, players, finishedOrder };
+      try { localStorage.setItem(getRoomStorageKey(currentRoomCode), JSON.stringify(state)); } catch (e) {}
+    }
+
+    function broadcastRoom(msg) {
+      if (roomChannel) {
+        try { roomChannel.postMessage(msg); } catch (e) {}
+      }
+      try {
+        localStorage.setItem(getRoomEventKey(msg.code), JSON.stringify({ ...msg, _ts: Date.now() + Math.random() }));
+      } catch (e) {}
+    }
+
+    function handleRoomMessage(data) {
+      if (!data || data.code !== currentRoomCode) return;
+
+      if (isHost && data.type === 'PLAYER_JOIN') {
+        if (!players.some(p => p.id === data.player.id)) {
+          players.push(data.player);
+          document.getElementById('playerCount').textContent = String(players.length);
+          document.getElementById('turnStatusText').innerHTML = `🎉 <strong>${data.player.name}</strong> joined Room <strong>${currentRoomCode}</strong>!`;
+          renderTokens();
+          showToast(`${data.player.name} joined your room!`);
+        }
+        saveRoomState();
+        broadcastRoom({ type: 'SYNC_STATE', code: currentRoomCode, players, finishedOrder });
+      } else if (isHost && data.type === 'PLAYER_MOVE') {
+        const target = players.find(p => p.id === data.playerId);
+        if (target) {
+          Object.assign(target, data.player);
+        } else {
+          players.push(data.player);
+        }
+        if (data.finished && !finishedOrder.includes(data.playerId)) {
+          finishedOrder.push(data.playerId);
+        }
+        renderTokens();
+        saveRoomState();
+        broadcastRoom({ type: 'SYNC_STATE', code: currentRoomCode, players, finishedOrder });
+      } else if (!isHost && data.type === 'SYNC_STATE') {
+        players = data.players || players;
+        finishedOrder = data.finishedOrder || finishedOrder;
+        document.getElementById('playerCount').textContent = String(players.length);
+        renderTokens();
+      } else if (!isHost && data.type === 'START_ROUND') {
+        openQuizModal();
+        showToast('Host started the round! Answer now!');
+      } else if (!isHost && data.type === 'RESOLVE_ROUND') {
+        document.getElementById('quizModal').classList.add('hidden');
+        renderTokens();
+        showToast('Host resolved the round! Check the board.');
+      }
+    }
+
+    function setupRoomChannel(code) {
+      if (roomChannel) {
+        try { roomChannel.close(); } catch (e) {}
+      }
+      if (typeof BroadcastChannel !== 'undefined') {
+        roomChannel = new BroadcastChannel(`slide_race_${code}`);
+        roomChannel.onmessage = (event) => handleRoomMessage(event.data);
+      }
+    }
+
+    window.addEventListener('storage', (event) => {
+      if (!currentRoomCode) return;
+      if (event.key !== getRoomEventKey(currentRoomCode) || !event.newValue) return;
+      try {
+        handleRoomMessage(JSON.parse(event.newValue));
+      } catch (e) {}
+    });
+
     // ==================== UI WIRING ====================
     document.getElementById('btnStartLocal').onclick = startLocalGame;
     document.getElementById('btnSim20').onclick = start20PlayerSimulation;
@@ -1337,49 +1375,6 @@
     document.getElementById('btnShowJoin').onclick = () => {
       document.getElementById('joinBox').classList.toggle('hidden');
     };
-
-    function getRoomStorageKey(code) {
-      return `slide_race_room_${code}`;
-    }
-
-    function saveRoomState() {
-      if (!currentRoomCode) return;
-      const state = { code: currentRoomCode, players, finishedOrder };
-      try { localStorage.setItem(getRoomStorageKey(currentRoomCode), JSON.stringify(state)); } catch (e) {}
-    }
-
-    function broadcastRoom(msg) {
-      if (roomChannel) roomChannel.postMessage(msg);
-    }
-
-    function setupRoomChannel(code) {
-      if (roomChannel) {
-        try { roomChannel.close(); } catch (e) {}
-      }
-      if (typeof BroadcastChannel === 'undefined') return;
-      roomChannel = new BroadcastChannel(`slide_race_${code}`);
-      roomChannel.onmessage = (event) => {
-        const data = event.data;
-        if (!data || data.code !== currentRoomCode) return;
-
-        if (isHost && data.type === 'PLAYER_JOIN') {
-          if (!players.some(p => p.id === data.player.id)) {
-            players.push(data.player);
-            document.getElementById('playerCount').textContent = String(players.length);
-            document.getElementById('turnStatusText').innerHTML = `🎉 <strong>${data.player.name}</strong> joined Room <strong>${currentRoomCode}</strong>!`;
-            renderTokens();
-            showToast(`${data.player.name} joined your room!`);
-          }
-          saveRoomState();
-          broadcastRoom({ type: 'SYNC_STATE', code: currentRoomCode, players, finishedOrder });
-        } else if (!isHost && data.type === 'SYNC_STATE') {
-          players = data.players || players;
-          finishedOrder = data.finishedOrder || finishedOrder;
-          document.getElementById('playerCount').textContent = String(players.length);
-          renderTokens();
-        }
-      };
-    }
 
     document.getElementById('btnCreateRoom').onclick = () => {
       stopSimulation();
@@ -1409,6 +1404,7 @@
       renderTokens();
       showToast(`Room ${currentRoomCode} created!`);
     };
+
     document.getElementById('btnJoinRoom').onclick = () => {
       const name = document.getElementById('inputPlayerName').value.trim();
       const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
@@ -1422,7 +1418,6 @@
       currentRoomCode = code;
 
       if (!isHost) {
-        // Load existing room state if available in localStorage
         try {
           const saved = localStorage.getItem(getRoomStorageKey(code));
           if (saved) {
@@ -1451,7 +1446,6 @@
         document.getElementById('btnHostStartRound').classList.add('hidden');
         document.getElementById('btnHostResolveRound').classList.add('hidden');
       } else {
-        // Host testing a player join in the same tab
         const newPlayer = {
           id: 'player-' + Math.random().toString(36).substring(2, 6),
           name,
@@ -1476,18 +1470,23 @@
       renderTokens();
       showToast(`${name} joined Room ${currentRoomCode}!`);
     };
+
     document.getElementById('btnHostStartRound').onclick = () => {
       if (gameMode !== 'online' || !isHost) return;
       document.getElementById('btnHostResolveRound').classList.remove('hidden');
+      broadcastRoom({ type: 'START_ROUND', code: currentRoomCode });
       openQuizModal();
       showToast(`Round started for Room ${currentRoomCode}!`);
     };
+
     document.getElementById('btnHostResolveRound').onclick = () => {
       if (gameMode !== 'online' || !isHost) return;
       document.getElementById('btnHostResolveRound').classList.add('hidden');
+      broadcastRoom({ type: 'RESOLVE_ROUND', code: currentRoomCode });
       renderTokens();
       showToast('Round resolved! Check the Leaderboard.');
     };
+
     document.getElementById('btnBankSoal').onclick = () => {
       renderBankList();
       document.getElementById('bankModal').classList.remove('hidden');
