@@ -3,572 +3,371 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Slide Race — Speed Quiz Board Game</title>
+  <title>Slide Race — 3D Isometric Board Game (100 Tiles)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <style>
-    :root {
-      --font-display: 'Fredoka', system-ui, sans-serif;
-      --font-body: 'Inter', system-ui, sans-serif;
-    }
+    * { box-sizing: border-box; }
     body {
-      font-family: var(--font-body);
-      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 42%, #bae6fd 75%, #e0f2fe 100%);
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 50%, #fef3c7 100%);
       min-height: 100vh;
+      margin: 0;
+      color: #1e293b;
       overflow-x: hidden;
     }
-    .font-display { font-family: var(--font-display); }
-
-    /* Drifting clouds */
-    @keyframes drift {
-      0% { transform: translateX(-15vw); }
-      100% { transform: translateX(115vw); }
-    }
-    .cloud {
-      position: fixed;
-      background: rgba(255, 255, 255, 0.85);
-      border-radius: 9999px;
-      pointer-events: none;
-      z-index: 0;
-      filter: drop-shadow(0 6px 12px rgba(14, 116, 144, 0.1));
-    }
-    .cloud::before, .cloud::after {
-      content: '';
-      position: absolute;
-      background: inherit;
-      border-radius: 9999px;
-    }
-    .cloud-1 { width: 120px; height: 38px; top: 8%; animation: drift 38s linear infinite; }
-    .cloud-1::before { width: 52px; height: 52px; top: -24px; left: 16px; }
-    .cloud-1::after { width: 40px; height: 40px; top: -16px; left: 56px; }
-
-    .cloud-2 { width: 96px; height: 30px; top: 22%; animation: drift 52s linear infinite; animation-delay: -18s; opacity: 0.75; }
-    .cloud-2::before { width: 42px; height: 42px; top: -18px; left: 14px; }
-    .cloud-2::after { width: 32px; height: 32px; top: -12px; left: 46px; }
-
-    .cloud-3 { width: 145px; height: 44px; top: 55%; animation: drift 64s linear infinite; animation-delay: -32s; opacity: 0.55; }
-    .cloud-3::before { width: 60px; height: 60px; top: -26px; left: 22px; }
-    .cloud-3::after { width: 48px; height: 48px; top: -20px; left: 68px; }
-
-    /* Rainbow arc behind board */
-    .rainbow-arc {
-      position: absolute;
-      width: 92%;
-      max-width: 680px;
-      aspect-ratio: 2 / 1;
-      top: -22px;
-      left: 50%;
-      transform: translateX(-50%);
-      border-radius: 999px 999px 0 0;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.45;
-      background: radial-gradient(circle at 50% 100%,
-        transparent 52%,
-        #a855f7 52%, #a855f7 58%,
-        #3b82f6 58%, #3b82f6 64%,
-        #22c55e 64%, #22c55e 70%,
-        #eab308 70%, #eab308 76%,
-        #f97316 76%, #f97316 82%,
-        #ef4444 82%, #ef4444 88%,
-        transparent 88%);
-    }
-
-    /* Board perspective & tiles */
+    .font-game { font-family: 'Fredoka', 'Inter', sans-serif; }
     .board-wrapper {
-      perspective: 1100px;
+      width: 100%;
+      max-width: 1120px;
+      position: relative;
+      margin: 0 auto;
     }
-    .board-frame {
-      transform: rotateX(6deg);
-      transform-style: preserve-3d;
-      box-shadow: 0 22px 40px -12px rgba(15, 23, 42, 0.35), 0 8px 0 rgba(30, 58, 138, 0.55);
+    #boardContainer {
+      position: relative;
+      width: 100%;
+      height: 68vh;
+      min-height: 480px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: linear-gradient(180deg, #a5f3fc 0%, #bae6fd 45%, #fce7f3 100%);
+      box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.35);
+      border: 4px solid rgba(255, 255, 255, 0.9);
+      cursor: grab;
+      touch-action: none;
+    }
+    @keyframes crownBounce {
+      0%, 100% { transform: translateY(0) rotate(-6deg); }
+      50% { transform: translateY(-7px) rotate(6deg); }
+    }
+    @keyframes podiumPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .crown-anim { display: inline-block; animation: crownBounce 1.8s ease-in-out infinite; }
+    .podium-1 { animation: podiumPulse 2.4s ease-in-out infinite; }
+    #boardContainer:active { cursor: grabbing; }
+    #boardContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
     }
     @media (max-width: 640px) {
-      .board-frame { transform: none; }
+      #boardContainer { height: 55vh; min-height: 360px; }
     }
-
-    .tile {
+    #boardContainer {
       position: relative;
-      border-radius: 10px;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
-      user-select: none;
+      width: 100%;
+      height: 540px;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: linear-gradient(180deg, #a5f3fc 0%, #bae6fd 45%, #fce7f3 100%);
+      box-shadow: 0 22px 45px -12px rgba(15, 23, 42, 0.35);
+      border: 4px solid rgba(255, 255, 255, 0.9);
+      cursor: grab;
+      touch-action: none;
     }
-    .tile-active {
-      box-shadow: 0 0 0 3px #facc15, 0 0 18px rgba(250, 204, 21, 0.85) !important;
-      z-index: 5;
-      transform: scale(1.04);
+    #boardContainer:active { cursor: grabbing; }
+    #boardContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
     }
-
-    /* Player tokens */
-    .token {
-      position: absolute;
-      width: 26px;
-      height: 26px;
-      border-radius: 9999px;
-      border: 2.5px solid #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      font-weight: 700;
-      color: #fff;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-      transition: left 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.2s ease;
-      z-index: 20;
-      pointer-events: none;
+    @media (max-width: 640px) {
+      #boardContainer { height: 380px; }
     }
-    .token-hop {
-      animation: hop 0.28s ease-out;
-    }
-    @keyframes hop {
-      0% { transform: translate(-50%, -50%) scale(1); }
-      50% { transform: translate(-50%, -95%) scale(1.22); }
-      100% { transform: translate(-50%, -50%) scale(1); }
-    }
-
-    /* Bubbly game buttons */
     .btn-game {
-      font-family: var(--font-display);
-      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
-      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.15);
     }
-    .btn-game:active:not(:disabled) {
-      transform: translateY(3px);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+    .btn-game:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.15);
     }
-    .btn-game:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-      filter: grayscale(0.25);
-    }
-
-    /* Confetti */
-    .confetti-piece {
-      position: fixed;
-      width: 10px;
-      height: 16px;
-      top: -20px;
-      z-index: 100;
-      animation: confettiFall linear forwards;
-      pointer-events: none;
-    }
-    @keyframes confettiFall {
-      to { transform: translateY(105vh) rotate(720deg); opacity: 0.2; }
-    }
-
-    /* Modal pop */
-    @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.88) translateY(14px); }
-      100% { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    .pop-in { animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   </style>
 </head>
-<body class="text-slate-800 antialiased">
+<body class="p-3 sm:p-5">
 
-  <!-- Decorative clouds -->
-  <div class="cloud cloud-1"></div>
-  <div class="cloud cloud-2"></div>
-  <div class="cloud cloud-3"></div>
-
-  <!-- Top Navigation Bar -->
-  <header class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5">
-      <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 border-2 border-white shadow-md flex items-center justify-center text-xl">🛝</div>
+  <!-- Top Header -->
+  <header class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-300 via-purple-300 to-sky-300 flex items-center justify-center shadow-md border-2 border-white">
+        <span class="text-xl">🎲</span>
+      </div>
       <div>
-        <h1 class="font-display text-xl sm:text-2xl font-bold text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.28)] leading-none">Slide Race</h1>
-        <p class="text-[11px] font-semibold text-sky-900/80 tracking-wide">SPEED QUIZ BOARD GAME</p>
+        <h1 class="font-game text-2xl sm:text-3xl font-bold text-slate-800 leading-tight">Slide Race 3D</h1>
       </div>
     </div>
 
-    <div class="flex items-center gap-2 flex-wrap">
-      <div id="roomBadge" class="hidden items-center gap-1.5 bg-white/90 backdrop-blur px-3 py-1.5 rounded-xl border-2 border-emerald-400 shadow text-xs font-bold text-emerald-800">
-        <span>Room:</span>
-        <span id="roomCodeDisplay" class="font-mono tracking-widest text-sm text-emerald-600">------</span>
-        <button id="copyRoomBtn" class="ml-1 px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold">Copy</button>
-      </div>
-      <button id="openBankBtn" class="btn-game bg-indigo-500 hover:bg-indigo-400 text-white px-3.5 py-2 rounded-xl border-2 border-indigo-200 text-xs sm:text-sm font-bold flex items-center gap-1.5">
-        <span>📚</span><span>Bank Soal</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="btnLeaderboard" class="btn-game px-3.5 py-2 rounded-xl bg-purple-200 hover:bg-purple-300 text-purple-900 font-semibold text-sm border border-purple-300">
+        🏆 Leaderboard
       </button>
-      <button id="soundToggleBtn" class="btn-game bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-xl border-2 border-slate-200 text-xs sm:text-sm font-bold" title="Toggle Sound">
-        🔊
+      <button id="btnBankSoal" class="btn-game px-3.5 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-900 font-semibold text-sm border border-amber-300">
+        📚 Bank Soal
       </button>
-      <button id="setupBtn" class="btn-game bg-amber-400 hover:bg-amber-300 text-amber-950 px-3.5 py-2 rounded-xl border-2 border-amber-200 text-xs sm:text-sm font-bold">
-        ⚙️ Lobby
+      <button id="btnResetCam" class="btn-game px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm border border-slate-200">
+        🎥 Reset View
       </button>
     </div>
   </header>
 
-  <!-- Main Content Layout -->
-  <main class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto space-y-3">
 
-    <!-- Board Column -->
-    <section class="lg:col-span-8 relative flex flex-col items-center">
-      <div class="rainbow-arc"></div>
-
-      <div class="board-wrapper w-full max-w-[660px] relative z-10">
-        <div class="board-frame bg-gradient-to-br from-indigo-900 via-blue-900 to-sky-900 p-2.5 sm:p-3.5 rounded-3xl border-4 border-white/80 relative">
-          <!-- Inner grid container -->
-          <div id="boardContainer" class="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-900/20">
-            <div id="tilesGrid" class="grid grid-cols-7 grid-rows-7 gap-1 sm:gap-1.5 w-full h-full"></div>
-            <!-- SVG overlay for slides and ladders -->
-            <svg id="overlaySvg" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 700 700" preserveAspectRatio="none"></svg>
-            <!-- Tokens layer -->
-            <div id="tokensLayer" class="absolute inset-0 pointer-events-none z-20"></div>
+    <!-- Mode, Game Status & Action Bar (Merged) -->
+    <section id="lobbyPanel" class="bg-white/85 backdrop-blur-md rounded-2xl p-3.5 shadow-md border border-white">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-game text-lg font-bold text-slate-800">Game Setup</h2>
+            <span class="hidden sm:inline text-slate-300">|</span>
+            <p id="turnStatusText" class="text-xs sm:text-sm text-slate-600">Click <strong>Local vs Bot</strong> or <strong>Create Room</strong> to start!</p>
           </div>
+          <p id="modeSubtitle" class="text-[11px] text-slate-500 mt-0.5">Choose Local/Bot play or start a live classroom game.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnAnswerAction" class="btn-game px-4 py-2 rounded-xl bg-gradient-to-r from-pink-400 to-purple-400 hover:from-pink-500 hover:to-purple-500 text-white font-game font-bold text-sm disabled:opacity-50" disabled>
+            ⚡ Answer Question
+          </button>
+          <button id="btnStartLocal" class="btn-game px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm">
+            ▶ Local vs Bot
+          </button>
+          <button id="btnSim20" class="btn-game px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-white font-semibold text-xs sm:text-sm">
+            🧪 Simulate 20 Players
+          </button>
+          <button id="btnCreateRoom" class="btn-game px-3.5 py-2 rounded-xl bg-sky-400 hover:bg-sky-500 text-white font-semibold text-xs sm:text-sm">
+            👑 Create Room (Host)
+          </button>
+          <button id="btnShowJoin" class="btn-game px-3.5 py-2 rounded-xl bg-purple-400 hover:bg-purple-500 text-white font-semibold text-xs sm:text-sm">
+            🔑 Join Room
+          </button>
         </div>
       </div>
 
-      <!-- Legend / Speed Bonus Strip -->
-      <div class="mt-3 w-full max-w-[660px] bg-white/90 backdrop-blur rounded-2xl p-2.5 sm:p-3 border-2 border-white shadow-md flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-3 font-semibold text-slate-700">
-          <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded bg-amber-400"></span> Ladder (Up)</span>
-          <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded bg-pink-500"></span> Slide (Down)</span>
-          <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded bg-emerald-400"></span> START 1 → 🏆 49</span>
+      <!-- Join Form (Hidden by default) -->
+      <div id="joinBox" class="hidden mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
+        <input id="inputPlayerName" type="text" placeholder="Your Name" class="px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300" />
+        <input id="inputRoomCode" type="text" placeholder="Room Code (e.g. AB12)" class="px-3 py-2 rounded-xl border border-slate-300 text-sm uppercase w-36 focus:outline-none focus:ring-2 focus:ring-purple-300" />
+        <button id="btnJoinRoom" class="btn-game px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-600 text-white font-semibold text-sm">
+          Join Now
+        </button>
+      </div>
+
+      <!-- Live Room Info Bar -->
+      <div id="roomInfoBar" class="hidden mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-800 font-bold">Room: <span id="displayRoomCode">----</span></span>
+          <span id="roleBadge" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-semibold text-xs">Player</span>
+          <span class="text-slate-600 font-medium">Players: <strong id="playerCount">1</strong></span>
         </div>
-        <div class="flex items-center gap-1.5 flex-wrap font-bold">
-          <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800">≤2s: +5</span>
-          <span class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800">≤3s: +4</span>
-          <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800">≤4s: +3</span>
-          <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">≤5s: +2</span>
-          <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">&gt;5s: +1</span>
+        <div class="flex items-center gap-2">
+          <span id="answerProgress" class="text-xs font-semibold text-slate-600 hidden"></span>
+          <button id="btnHostStartRound" class="hidden btn-game px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs">
+            🚀 Start Next Round
+          </button>
+          <button id="btnHostResolveRound" class="hidden btn-game px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-xs">
+            🏁 Resolve Round
+          </button>
         </div>
       </div>
     </section>
 
-    <!-- Sidebar: Controls & Leaderboard -->
-    <aside class="lg:col-span-4 flex flex-col gap-3 w-full">
-
-      <!-- Current Turn Control Card -->
-      <div class="bg-white/95 backdrop-blur rounded-3xl p-4 border-4 border-white shadow-xl">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Current Turn</span>
-          <span id="modeLabel" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700">Local</span>
+    <!-- 3D Board Canvas -->
+    <section class="board-wrapper">
+      <div id="boardContainer">
+        <!-- Floating Hint -->
+        <div class="absolute bottom-3 left-3 z-10 px-3 py-1.5 rounded-xl bg-white/80 backdrop-blur text-[11px] font-semibold text-slate-700 shadow pointer-events-none">
+          🖱 Drag to rotate • Scroll/Pinch to zoom
         </div>
-
-        <div class="flex items-center gap-3 mb-3">
-          <div id="turnAvatar" class="w-12 h-12 rounded-2xl border-2 border-white shadow-md flex items-center justify-center text-2xl text-white bg-rose-500">🚀</div>
-          <div class="min-w-0 flex-1">
-            <h2 id="turnName" class="font-display text-xl font-bold text-slate-800 truncate">Player 1</h2>
-            <p id="turnSub" class="text-xs font-semibold text-slate-500">Tile 1 • Score 0</p>
+        <!-- Fallback / Error Banner -->
+        <div id="webglStatus" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-slate-900/70 text-white p-6 text-center rounded-3xl">
+          <div>
+            <p class="font-game text-xl mb-1">3D Board Unavailable</p>
+            <p id="webglStatusMsg" class="text-sm text-slate-200"></p>
           </div>
         </div>
-
-        <button id="showQuestionBtn" class="btn-game w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white py-3.5 px-4 rounded-2xl border-2 border-emerald-200 text-lg font-bold flex items-center justify-center gap-2">
-          <span>⚡</span>
-          <span id="showQuestionBtnText">Ready? Show Question!</span>
-        </button>
-
-        <div id="lastEventLog" class="mt-3 p-2.5 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700 text-center min-h-[38px] flex items-center justify-center">
-          Answer fast to jump up to 5 tiles ahead!
-        </div>
       </div>
-
-      <!-- Live Leaderboard -->
-      <div class="bg-white/95 backdrop-blur rounded-3xl p-4 border-4 border-white shadow-xl">
-        <div class="flex items-center justify-between mb-2.5">
-          <h3 class="font-display text-lg font-bold text-slate-800 flex items-center gap-1.5">🏆 Leaderboard</h3>
-          <span id="playerCountBadge" class="text-[11px] font-bold text-slate-500">2 Players</span>
-        </div>
-        <div id="leaderboardList" class="flex flex-col gap-2"></div>
-      </div>
-
-    </aside>
+    </section>
   </main>
 
-  <!-- SETUP / LOBBY MODAL -->
-  <div id="setupModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="pop-in bg-white w-full max-w-lg rounded-3xl border-4 border-sky-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-      <div class="bg-gradient-to-r from-sky-500 to-indigo-500 p-4 text-white flex items-center justify-between">
+  <!-- Leaderboard & Question Analytics Modal -->
+  <div id="leaderboardModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border-4 border-purple-200 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-game text-xl sm:text-2xl font-bold text-slate-800">🏆 Leaderboard &amp; Question Analytics</h3>
+        <button id="btnCloseLeaderboard" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Close</button>
+      </div>
+
+      <div class="overflow-y-auto flex-1 pr-1 space-y-5">
+        <!-- Animated Top 3 Podium -->
         <div>
-          <h2 class="font-display text-2xl font-bold leading-tight">Slide Race Lobby</h2>
-          <p class="text-xs text-sky-100 font-medium">Play locally, vs Bot, or online with friends on other devices!</p>
-        </div>
-        <button id="closeSetupBtn" class="hidden w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold">✕</button>
-      </div>
-
-      <!-- Mode Tabs -->
-      <div class="flex p-2 gap-2 bg-slate-100 border-b border-slate-200">
-        <button id="tabLocalBtn" class="flex-1 py-2 px-3 rounded-xl font-bold text-sm bg-white text-indigo-600 shadow">🖥️ Local / Bot</button>
-        <button id="tabOnlineBtn" class="flex-1 py-2 px-3 rounded-xl font-bold text-sm text-slate-600 hover:bg-white/60">🌐 Online Room</button>
-      </div>
-
-      <div class="p-4 overflow-y-auto flex-1">
-        <!-- Local Mode Panel -->
-        <div id="localPanel" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Game Mode</label>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-local-mode="bot" class="local-mode-btn py-2.5 px-3 rounded-xl border-2 font-bold text-sm border-indigo-500 bg-indigo-50 text-indigo-700">🤖 1P vs Bot</button>
-              <button type="button" data-local-mode="multi" class="local-mode-btn py-2.5 px-3 rounded-xl border-2 font-bold text-sm border-slate-200 text-slate-600">👥 2–4 Players</button>
-            </div>
+          <h4 class="font-game text-sm font-bold text-purple-700 uppercase tracking-wide mb-2">Top 3 Podium</h4>
+          <div id="podiumContainer" class="flex items-end justify-center gap-3 sm:gap-5 pt-6 pb-2 bg-gradient-to-b from-purple-50 to-pink-50 rounded-2xl border border-purple-100 px-3">
+            <!-- Populated dynamically -->
           </div>
-
-          <div id="playerCountRow" class="hidden">
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1.5">Number of Players</label>
-            <div class="flex gap-2">
-              <button type="button" data-pcount="2" class="pcount-btn flex-1 py-2 rounded-xl border-2 font-bold text-sm border-indigo-500 bg-indigo-50 text-indigo-700">2</button>
-              <button type="button" data-pcount="3" class="pcount-btn flex-1 py-2 rounded-xl border-2 font-bold text-sm border-slate-200 text-slate-600">3</button>
-              <button type="button" data-pcount="4" class="pcount-btn flex-1 py-2 rounded-xl border-2 font-bold text-sm border-slate-200 text-slate-600">4</button>
-            </div>
-          </div>
-
-          <div id="setupPlayersList" class="space-y-2"></div>
-
-          <button id="startLocalGameBtn" class="btn-game w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white py-3.5 rounded-2xl border-2 border-emerald-200 font-bold text-lg">
-            Start Race! 🚀
-          </button>
         </div>
 
-        <!-- Online Mode Panel -->
-        <div id="onlinePanel" class="hidden space-y-4">
-          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-900">
-            <strong>Online Multiplayer:</strong> Host creates a room and shares the 6-character code. Players on other phones/laptops join with that code!
+        <!-- Full Rankings -->
+        <div>
+          <h4 class="font-game text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">All Rankings</h4>
+          <div id="leaderboardList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+            <!-- Populated dynamically -->
           </div>
+        </div>
 
-          <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Your Display Name</label>
-            <input id="onlineNameInput" type="text" maxlength="16" placeholder="e.g. Aina" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-indigo-500 outline-none font-semibold" />
+        <!-- Question Analytics Section -->
+        <div class="pt-4 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h4 class="font-game text-base font-bold text-slate-800">📊 Question Performance Analysis</h4>
+            <span id="mostWrongBadge" class="px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-bold text-xs">No answers recorded yet</span>
           </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Pick Avatar</label>
-            <div id="onlineAvatarPicker" class="flex gap-2 flex-wrap"></div>
+          <div id="analyticsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Pie charts populated dynamically -->
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            <button id="createRoomBtn" class="btn-game bg-indigo-500 hover:bg-indigo-400 text-white py-3 px-3 rounded-2xl border-2 border-indigo-200 font-bold text-sm">
-              ➕ Create Room (Host)
-            </button>
-            <div class="flex gap-1.5">
-              <input id="joinCodeInput" type="text" maxlength="6" placeholder="CODE" class="w-full uppercase font-mono tracking-widest text-center px-2 py-2.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 outline-none font-bold" />
-              <button id="joinRoomBtn" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-white px-4 rounded-xl border-2 border-emerald-200 font-bold text-sm">
-                Join
-              </button>
-            </div>
-          </div>
-
-          <!-- Waiting Room View -->
-          <div id="waitingRoomBox" class="hidden border-2 border-emerald-200 bg-emerald-50/70 rounded-2xl p-3 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase text-emerald-800">Room Code</span>
-              <span id="waitingRoomCode" class="font-mono text-lg font-extrabold tracking-widest text-emerald-700">------</span>
-            </div>
-            <div id="waitingPlayersList" class="space-y-1.5"></div>
-            <button id="hostStartOnlineBtn" class="hidden btn-game w-full bg-emerald-500 hover:bg-emerald-400 text-white py-2.5 rounded-xl border-2 border-emerald-200 font-bold text-sm">
-              Start Online Race! 🏁
-            </button>
-            <p id="waitingHintText" class="text-xs text-center text-emerald-700 font-semibold">Waiting for host to start...</p>
-          </div>
-
-          <p id="onlineStatusMsg" class="text-xs text-center font-semibold text-slate-500"></p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- QUIZ MODAL -->
-  <div id="quizModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="pop-in bg-white w-full max-w-lg rounded-3xl border-4 border-indigo-200 shadow-2xl overflow-hidden">
-      <div class="bg-gradient-to-r from-indigo-500 to-purple-500 px-5 py-3.5 text-white flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span id="quizAvatar" class="text-xl">🚀</span>
-          <span id="quizPlayerLabel" class="font-display font-bold text-lg">Player 1</span>
-        </div>
-        <div class="flex items-center gap-2 bg-white/20 px-3 py-1 rounded-xl font-mono font-bold text-sm">
-          <span>⏱</span>
-          <span id="quizTimerText">0.0s</span>
-          <span class="text-amber-300" id="quizStepPreview">(+5)</span>
-        </div>
+  <!-- Quiz Modal -->
+  <div id="quizModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-4 border-pink-200">
+      <div class="flex items-center justify-between mb-3">
+        <span class="px-3 py-1 rounded-full bg-purple-100 text-purple-700 font-bold text-xs">QUIZ ROUND</span>
+        <span id="quizTimer" class="font-game text-lg font-bold text-rose-500">10s</span>
+      </div>
+      <h3 id="quizQuestionText" class="font-game text-xl font-bold text-slate-800 mb-4">Question goes here</h3>
+      <div id="quizOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <!-- Options -->
+      </div>
+      <p id="quizFeedback" class="mt-3 text-center text-sm font-bold text-slate-600 min-h-[1.25rem]"></p>
+    </div>
+  </div>
+
+  <!-- Bank Soal Modal (Host Only in Online Mode) -->
+  <div id="bankModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border-4 border-amber-200 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-game text-xl font-bold text-slate-800">📚 Bank Soal</h3>
+        <button id="btnCloseBank" class="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Close</button>
       </div>
 
-      <!-- Speed Progress Bar -->
-      <div class="w-full h-2.5 bg-slate-200 overflow-hidden">
-        <div id="quizSpeedBar" class="h-full bg-emerald-500 transition-all duration-75" style="width: 100%;"></div>
-      </div>
-
-      <div class="p-5 space-y-4">
-        <h3 id="quizQuestionText" class="font-display text-xl sm:text-2xl font-bold text-slate-800 text-center leading-snug">
-          Question goes here?
-        </h3>
-
-        <div id="quizOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-
-        <!-- Feedback Area -->
-        <div id="quizFeedbackBox" class="hidden rounded-2xl p-3.5 text-center space-y-2 border-2">
-          <div id="quizFeedbackTitle" class="font-display text-xl font-bold"></div>
-          <p id="quizFeedbackSub" class="text-sm font-semibold"></p>
-          <button id="quizContinueBtn" class="btn-game bg-indigo-500 hover:bg-indigo-400 text-white px-6 py-2 rounded-xl border-2 border-indigo-200 font-bold text-sm">
-            Continue →
+      <div class="space-y-2 mb-4 pb-4 border-b border-slate-200">
+        <input id="newQText" type="text" placeholder="Question text..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="newQOpt0" type="text" placeholder="Option A" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+          <input id="newQOpt1" type="text" placeholder="Option B" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+          <input id="newQOpt2" type="text" placeholder="Option C" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+          <input id="newQOpt3" type="text" placeholder="Option D" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <select id="newQCorrect" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold">
+            <option value="0">Correct: A</option>
+            <option value="1">Correct: B</option>
+            <option value="2">Correct: C</option>
+            <option value="3">Correct: D</option>
+          </select>
+          <button id="btnAddQuestion" class="btn-game px-4 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-500 text-white font-semibold text-xs">
+            + Add Question
           </button>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- QUESTION BANK MODAL -->
-  <div id="bankModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="pop-in bg-white w-full max-w-2xl rounded-3xl border-4 border-indigo-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-      <div class="bg-gradient-to-r from-indigo-500 to-sky-500 p-4 text-white flex items-center justify-between">
-        <div>
-          <h2 class="font-display text-xl font-bold">📚 Bank Soal (Question Bank)</h2>
-          <p class="text-xs text-sky-100">Customize questions for your class!</p>
-        </div>
-        <button id="closeBankBtn" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 font-bold">✕</button>
-      </div>
-
-      <div class="p-4 overflow-y-auto flex-1 space-y-4">
-        <form id="addQuestionForm" class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 space-y-2.5">
-          <input id="newQText" type="text" required placeholder="Type question here..." class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 focus:border-indigo-500 outline-none text-sm font-semibold" />
-          <div class="grid grid-cols-2 gap-2">
-            <input id="newOpt0" type="text" required placeholder="Option A" class="px-3 py-1.5 rounded-xl border border-slate-300 text-sm" />
-            <input id="newOpt1" type="text" required placeholder="Option B" class="px-3 py-1.5 rounded-xl border border-slate-300 text-sm" />
-            <input id="newOpt2" type="text" required placeholder="Option C" class="px-3 py-1.5 rounded-xl border border-slate-300 text-sm" />
-            <input id="newOpt3" type="text" required placeholder="Option D" class="px-3 py-1.5 rounded-xl border border-slate-300 text-sm" />
-          </div>
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <label class="text-xs font-bold text-slate-600 flex items-center gap-2">
-              Correct Answer:
-              <select id="newQAns" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold">
-                <option value="0">Option A</option>
-                <option value="1">Option B</option>
-                <option value="2">Option C</option>
-                <option value="3">Option D</option>
-              </select>
-            </label>
-            <button type="submit" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-white px-4 py-1.5 rounded-xl border-2 border-emerald-200 text-xs font-bold">
-              + Add Question
-            </button>
-          </div>
-        </form>
-
-        <div id="bankList" class="space-y-2"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- WIN MODAL -->
-  <div id="winModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="pop-in bg-white w-full max-w-md rounded-3xl border-4 border-amber-300 shadow-2xl p-6 text-center space-y-4">
-      <div class="text-6xl">🏆</div>
-      <div>
-        <h2 id="winTitle" class="font-display text-3xl font-bold text-slate-800">Champion!</h2>
-        <p id="winSub" class="text-sm font-semibold text-slate-500 mt-1">Reached tile 49 first!</p>
-      </div>
-      <div class="flex gap-2 justify-center pt-2">
-        <button id="playAgainBtn" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-white px-6 py-3 rounded-2xl border-2 border-emerald-200 font-bold">
-          Play Again 🔄
-        </button>
-        <button id="winLobbyBtn" class="btn-game bg-amber-400 hover:bg-amber-300 text-amber-950 px-5 py-3 rounded-2xl border-2 border-amber-200 font-bold">
-          Lobby
-        </button>
+      <div id="questionBankList" class="space-y-2 overflow-y-auto flex-1 pr-1">
+        <!-- Populated dynamically -->
       </div>
     </div>
   </div>
 
   <!-- Toast Message Box -->
-  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl text-sm font-semibold border border-white/20"></div>
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-2xl bg-slate-800 text-white text-sm font-semibold shadow-xl"></div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  <script>
+    // ==================== GAME CONSTANTS ====================
+    const BOARD_SIZE = 10;
+    const TOTAL_TILES = BOARD_SIZE * BOARD_SIZE; // 100 tiles
 
-    // -------------------- CONFIG & CONSTANTS --------------------
-    const BOARD_SIZE = 7;
-    const TOTAL_TILES = 49;
-    const LADDERS = { 4: 17, 11: 25, 19: 33, 28: 41, 35: 46 };
-    const SLIDES = { 16: 5, 24: 10, 32: 18, 39: 21, 47: 30 };
+    const LADDERS = {
+      4: 25,
+      13: 46,
+      29: 52,
+      41: 68,
+      58: 79,
+      72: 93
+    };
+    const SLIDES = {
+      24: 7,
+      47: 19,
+      62: 38,
+      76: 54,
+      88: 66,
+      98: 74
+    };
 
-    const AVATARS = ['🚀', '🐯', '🐼', '🦊', '🐸', '🦁', '🦄', '🤖'];
-    const COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
-
-    const DEFAULT_QUESTIONS = [
-      { q: "What is 8 × 7?", opts: ["54", "56", "64", "49"], ans: 1 },
-      { q: "Which planet is known as the Red Planet?", opts: ["Venus", "Mars", "Jupiter", "Saturn"], ans: 1 },
-      { q: "What is the capital of Malaysia?", opts: ["Penang", "Johor Bahru", "Kuala Lumpur", "Kuching"], ans: 2 },
-      { q: "How many sides does a hexagon have?", opts: ["5", "6", "7", "8"], ans: 1 },
-      { q: "What gas do plants absorb from the air?", opts: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Helium"], ans: 2 },
-      { q: "Which ocean is the largest on Earth?", opts: ["Atlantic", "Indian", "Arctic", "Pacific"], ans: 3 },
-      { q: "What is 144 ÷ 12?", opts: ["10", "11", "12", "14"], ans: 2 },
-      { q: "Who painted the Mona Lisa?", opts: ["Van Gogh", "Leonardo da Vinci", "Picasso", "Monet"], ans: 1 },
-      { q: "What is the boiling point of water?", opts: ["90°C", "100°C", "110°C", "80°C"], ans: 1 },
-      { q: "Which animal is the fastest on land?", opts: ["Lion", "Cheetah", "Horse", "Tiger"], ans: 1 }
+    const PLAYER_COLORS = [
+      '#fb7185', '#60a5fa', '#34d399', '#fbbf24',
+      '#c084fc', '#f472b6', '#2dd4bf', '#fb923c'
     ];
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'slide-race-app';
-    let db = null, auth = null, user = null;
-    let onlineUnsub = null;
+    let questions = [
+      { q: 'What is 7 × 8?', opts: ['54', '56', '64', '48'], a: 1 },
+      { q: 'Which planet is known as the Red Planet?', opts: ['Venus', 'Mars', 'Jupiter', 'Saturn'], a: 1 },
+      { q: 'Capital city of Malaysia?', opts: ['Penang', 'Johor Bahru', 'Kuala Lumpur', 'Kuching'], a: 2 },
+      { q: 'Water boils at what temperature (°C)?', opts: ['90°C', '100°C', '110°C', '80°C'], a: 1 },
+      { q: 'How many sides does a hexagon have?', opts: ['5', '6', '7', '8'], a: 1 }
+    ];
+    // Track correct & wrong counts per question text for Analytics
+    let questionStats = {};
 
-    // -------------------- GAME STATE --------------------
-    let players = [];
-    let currentTurnIndex = 0;
-    let questions = JSON.parse(JSON.stringify(DEFAULT_QUESTIONS));
-    let isSoundOn = true;
-    let isAnimating = false;
-    let localMode = 'bot'; // 'bot' | 'multi'
-    let localPlayerCount = 2;
-
-    // Online state
-    let isOnline = false;
-    let onlineRoomCode = null;
-    let myUserId = null;
+    // ==================== GAME STATE ====================
+    let gameMode = 'idle'; // 'idle' | 'local' | 'online'
     let isHost = false;
-    let selectedOnlineAvatar = AVATARS[0];
-
-    // Quiz timer state
-    let quizStartTime = 0;
+    let myUserId = 'local-player';
+    let myName = 'You';
+    let currentRoomCode = null;
+    let players = [];
+    let currentTurnIdx = 0;
     let quizTimerInterval = null;
-    let activeQuestion = null;
-    let pendingStepsAfterQuiz = 0;
+    let quizStartTime = 0;
+    let currentQuestionIdx = 0;
+    let onlineUnsub = null;
+    let simInterval = null;
+    let simRound = 0;
+    let finishedOrder = []; // stores player IDs in the order they reach Tile 100
+    let scene, camera, renderer, controls;
+    let boardGroup, tokensGroup, decorGroup;
+    let tilePositions = {}; // tileNum -> THREE.Vector3 (top surface center)
+    let tokenMeshes = {};   // playerId -> { group, targetPos, currentTile, anim }
+    let ladderCurves = {};  // fromTile -> THREE.LineCurve3
+    let snakeCurves = {};   // fromTile -> { curve, color }
+    let activeBulges = [];  // animated gulp bulges traveling inside snakes
+    let floatingClouds = [];
+    let trophyMesh = null;
 
-    // -------------------- AUDIO (Web Audio API) --------------------
-    let audioCtx = null;
-    function playTone(freq, duration = 0.12, type = 'sine', vol = 0.12) {
-      if (!isSoundOn) return;
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {}
-    }
-    const sfxHop = () => playTone(520, 0.08, 'triangle', 0.1);
-    const sfxCorrect = () => { playTone(587, 0.1, 'sine'); setTimeout(() => playTone(880, 0.18, 'sine'), 90); };
-    const sfxWrong = () => { playTone(220, 0.18, 'sawtooth', 0.08); setTimeout(() => playTone(165, 0.25, 'sawtooth', 0.08), 120); };
-    const sfxLadder = () => { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => playTone(f, 0.12, 'triangle'), i * 70)); };
-    const sfxSlide = () => { [620, 480, 340, 220].forEach((f, i) => setTimeout(() => playTone(f, 0.12, 'sine'), i * 70)); };
-    const sfxWin = () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'triangle', 0.14), i * 120)); };
+    const TILE_SIZE = 2.0;
+    const TILE_GAP = 0.22;
+    const STEP = TILE_SIZE + TILE_GAP;
+    const BOARD_SPAN = BOARD_SIZE * STEP;
 
-    // -------------------- HELPERS --------------------
-    function showToast(msg, ms = 2400) {
+    const defaultCamPos = new THREE.Vector3(24, 23, 28);
+    const defaultTarget = new THREE.Vector3(0, 1.4, 0);
+
+    function showToast(msg, duration = 2600) {
       const box = document.getElementById('toastBox');
       box.textContent = msg;
       box.classList.remove('hidden');
-      clearTimeout(box._t);
-      box._t = setTimeout(() => box.classList.add('hidden'), ms);
-    }
-
-    function speedToSteps(elapsedSec) {
-      if (elapsedSec <= 2.0) return 5;
-      if (elapsedSec <= 3.0) return 4;
-      if (elapsedSec <= 4.0) return 3;
-      if (elapsedSec <= 5.0) return 2;
-      return 1;
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.classList.add('hidden'), duration);
     }
 
     function getTileCoords(tileNum) {
-      // Snake layout from bottom-left (1) to top (49)
       const idx = tileNum - 1;
       const rowFromBottom = Math.floor(idx / BOARD_SIZE);
       const colInRow = idx % BOARD_SIZE;
@@ -577,800 +376,1002 @@
       return { row, col };
     }
 
-    function getTileCenterPx(tileNum, size = 700) {
-      const { row, col } = getTileCoords(tileNum);
-      const cell = size / BOARD_SIZE;
-      return { x: (col + 0.5) * cell, y: (row + 0.5) * cell };
+    function createRoundedRectShape(w, h, r) {
+      const s = new THREE.Shape();
+      const x = -w / 2, y = -h / 2;
+      s.moveTo(x + r, y);
+      s.lineTo(x + w - r, y);
+      s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + h - r);
+      s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      s.lineTo(x + r, y + h);
+      s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r);
+      s.quadraticCurveTo(x, y, x + r, y);
+      return s;
     }
 
-    // -------------------- BOARD RENDERING --------------------
-    function buildBoard() {
-      const grid = document.getElementById('tilesGrid');
-      grid.innerHTML = '';
-      const palette = [
-        'bg-violet-500 text-white',
-        'bg-indigo-500 text-white',
-        'bg-sky-500 text-white',
-        'bg-purple-500 text-white'
-      ];
+    function makeTileTopTexture(num, bgHex, isStart, isFinish) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
 
-      for (let r = 0; r < BOARD_SIZE; r++) {
-        for (let c = 0; c < BOARD_SIZE; c++) {
-          const rowFromBottom = BOARD_SIZE - 1 - r;
-          const colInRow = (rowFromBottom % 2 === 0) ? c : (BOARD_SIZE - 1 - c);
-          const num = rowFromBottom * BOARD_SIZE + colInRow + 1;
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 256, 256);
 
-          const tile = document.createElement('div');
-          tile.id = `tile-${num}`;
-          let cls = palette[(r + c) % palette.length];
-          if (num === 1) cls = 'bg-emerald-500 text-white';
-          if (num === TOTAL_TILES) cls = 'bg-amber-400 text-amber-950';
+      const grad = ctx.createLinearGradient(0, 0, 256, 256);
+      grad.addColorStop(0, 'rgba(255,255,255,0.45)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
 
-          tile.className = `tile ${cls} flex flex-col items-center justify-center p-0.5`;
-          tile.innerHTML = `
-            <span class="font-display font-bold text-sm sm:text-lg leading-none">${num}</span>
-            ${num === 1 ? '<span class="text-[8px] sm:text-[10px] font-bold uppercase tracking-wider">START</span>' : ''}
-            ${num === TOTAL_TILES ? '<span class="text-xs sm:text-base leading-none">🏆</span>' : ''}
-          `;
-          grid.appendChild(tile);
-        }
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, 236, 236);
+
+      ctx.fillStyle = isFinish ? '#78350f' : '#1e293b';
+      ctx.font = 'bold 104px Fredoka, Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(255,255,255,0.65)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+      ctx.fillText(String(num), 128, isStart || isFinish ? 112 : 132);
+
+      if (isStart) {
+        ctx.font = 'bold 34px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = '#065f46';
+        ctx.fillText('START', 128, 192);
+      } else if (isFinish) {
+        ctx.font = 'bold 32px Fredoka, Inter, sans-serif';
+        ctx.fillStyle = '#78350f';
+        ctx.fillText('FINISH', 128, 192);
       }
-      drawSlidesAndLadders();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
     }
 
-    function drawSlidesAndLadders() {
-      const svg = document.getElementById('overlaySvg');
-      svg.innerHTML = '';
-
-      // Ladders
-      Object.entries(LADDERS).forEach(([from, to]) => {
-        const a = getTileCenterPx(Number(from));
-        const b = getTileCenterPx(Number(to));
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const len = Math.hypot(dx, dy);
-        const nx = (-dy / len) * 10, ny = (dx / len) * 10;
-
-        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        const rail1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        rail1.setAttribute('x1', a.x + nx); rail1.setAttribute('y1', a.y + ny);
-        rail1.setAttribute('x2', b.x + nx); rail1.setAttribute('y2', b.y + ny);
-        rail1.setAttribute('stroke', '#facc15'); rail1.setAttribute('stroke-width', '7');
-        rail1.setAttribute('stroke-linecap', 'round');
-
-        const rail2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        rail2.setAttribute('x1', a.x - nx); rail2.setAttribute('y1', a.y - ny);
-        rail2.setAttribute('x2', b.x - nx); rail2.setAttribute('y2', b.y - ny);
-        rail2.setAttribute('stroke', '#facc15'); rail2.setAttribute('stroke-width', '7');
-        rail2.setAttribute('stroke-linecap', 'round');
-
-        g.appendChild(rail1);
-        g.appendChild(rail2);
-
-        const rungs = Math.max(3, Math.floor(len / 34));
-        for (let i = 1; i < rungs; i++) {
-          const t = i / rungs;
-          const rx = a.x + dx * t, ry = a.y + dy * t;
-          const rung = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-          rung.setAttribute('x1', rx + nx); rung.setAttribute('y1', ry + ny);
-          rung.setAttribute('x2', rx - nx); rung.setAttribute('y2', ry - ny);
-          rung.setAttribute('stroke', '#fef08a'); rung.setAttribute('stroke-width', '5');
-          rung.setAttribute('stroke-linecap', 'round');
-          g.appendChild(rung);
-        }
-        svg.appendChild(g);
-      });
-
-      // Slides (Curved)
-      const slideColors = ['#ec4899', '#f97316', '#f43f5e', '#d946ef', '#fb7185'];
-      Object.entries(SLIDES).forEach(([from, to], idx) => {
-        const a = getTileCenterPx(Number(from));
-        const b = getTileCenterPx(Number(to));
-        const midX = (a.x + b.x) / 2 + (idx % 2 === 0 ? 48 : -48);
-        const midY = (a.y + b.y) / 2;
-
-        const pathOuter = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        pathOuter.setAttribute('d', `M ${a.x} ${a.y} Q ${midX} ${midY} ${b.x} ${b.y}`);
-        pathOuter.setAttribute('fill', 'none');
-        pathOuter.setAttribute('stroke', '#ffffff');
-        pathOuter.setAttribute('stroke-width', '20');
-        pathOuter.setAttribute('stroke-linecap', 'round');
-        pathOuter.setAttribute('opacity', '0.85');
-
-        const pathInner = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        pathInner.setAttribute('d', `M ${a.x} ${a.y} Q ${midX} ${midY} ${b.x} ${b.y}`);
-        pathInner.setAttribute('fill', 'none');
-        pathInner.setAttribute('stroke', slideColors[idx % slideColors.length]);
-        pathInner.setAttribute('stroke-width', '13');
-        pathInner.setAttribute('stroke-linecap', 'round');
-
-        svg.appendChild(pathOuter);
-        svg.appendChild(pathInner);
-      });
-    }
-
-    function renderTokens(hopPlayerId = null) {
-      const layer = document.getElementById('tokensLayer');
+    function initThreeScene() {
       const container = document.getElementById('boardContainer');
-      const width = container.clientWidth || 500;
-      const cell = width / BOARD_SIZE;
+      const statusBox = document.getElementById('webglStatus');
+      const statusMsg = document.getElementById('webglStatusMsg');
 
-      // Group by tile so tokens don't overlap identically
-      const tileGroups = {};
-      players.forEach(p => {
-        if (!tileGroups[p.tile]) tileGroups[p.tile] = [];
-        tileGroups[p.tile].push(p);
-      });
-
-      players.forEach(p => {
-        let el = document.getElementById(`token-${p.id}`);
-        if (!el) {
-          el = document.createElement('div');
-          el.id = `token-${p.id}`;
-          el.className = 'token';
-          layer.appendChild(el);
-        }
-        el.style.backgroundColor = p.color;
-        el.textContent = p.avatar;
-
-        const { row, col } = getTileCoords(p.tile);
-        const group = tileGroups[p.tile] || [p];
-        const gIdx = group.findIndex(x => x.id === p.id);
-        const offsetAngle = (gIdx / Math.max(1, group.length)) * Math.PI * 2;
-        const spread = group.length > 1 ? cell * 0.16 : 0;
-
-        const leftPx = (col + 0.5) * cell + Math.cos(offsetAngle) * spread;
-        const topPx = (row + 0.5) * cell + Math.sin(offsetAngle) * spread;
-
-        el.style.left = `${leftPx}px`;
-        el.style.top = `${topPx}px`;
-        el.style.transform = 'translate(-50%, -50%)';
-
-        if (hopPlayerId && p.id === hopPlayerId) {
-          el.classList.remove('token-hop');
-          void el.offsetWidth;
-          el.classList.add('token-hop');
-        }
-      });
-
-      // Remove stale tokens
-      Array.from(layer.children).forEach(child => {
-        const id = child.id.replace('token-', '');
-        if (!players.some(p => p.id === id)) child.remove();
-      });
-    }
-
-    function updateUI() {
-      if (players.length === 0) return;
-      const active = players[currentTurnIndex % players.length];
-      document.getElementById('turnAvatar').textContent = active.avatar;
-      document.getElementById('turnAvatar').style.backgroundColor = active.color;
-      document.getElementById('turnName').textContent = active.name;
-      document.getElementById('turnSub').textContent = `Tile ${active.tile} • Score ${active.score}`;
-      document.getElementById('playerCountBadge').textContent = `${players.length} Players`;
-
-      const isMyTurn = !isOnline || (active.id === myUserId);
-      const btn = document.getElementById('showQuestionBtn');
-      const btnText = document.getElementById('showQuestionBtnText');
-      if (isAnimating) {
-        btn.disabled = true;
-        btnText.textContent = 'Moving...';
-      } else if (active.isBot) {
-        btn.disabled = true;
-        btnText.textContent = `${active.name} is thinking...`;
-      } else if (!isMyTurn) {
-        btn.disabled = true;
-        btnText.textContent = `Waiting for ${active.name}...`;
-      } else {
-        btn.disabled = false;
-        btnText.textContent = 'Ready? Show Question!';
+      if (!container) return;
+      if (typeof THREE === 'undefined') {
+        statusMsg.textContent = 'Three.js failed to load. Please check your internet connection.';
+        statusBox.classList.remove('hidden');
+        return;
       }
 
-      document.getElementById('modeLabel').textContent = isOnline ? `Online (${onlineRoomCode})` : (localMode === 'bot' ? '1P vs Bot' : 'Local Multi');
+      try {
+        const w = Math.max(container.clientWidth, 320);
+        const h = Math.max(container.clientHeight, 320);
 
-      // Highlight active tile
-      document.querySelectorAll('.tile-active').forEach(el => el.classList.remove('tile-active'));
-      const activeTileEl = document.getElementById(`tile-${active.tile}`);
-      if (activeTileEl) activeTileEl.classList.add('tile-active');
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0xe0f2fe, 0.011);
 
-      // Leaderboard
-      const sorted = [...players].sort((a, b) => (b.tile - a.tile) || (b.score - a.score));
-      const lb = document.getElementById('leaderboardList');
-      lb.innerHTML = '';
-      sorted.forEach((p, i) => {
-        const row = document.createElement('div');
-        row.className = `flex items-center justify-between p-2 rounded-2xl border-2 ${p.id === active.id ? 'border-amber-400 bg-amber-50' : 'border-slate-100 bg-slate-50'}`;
-        row.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="font-display font-bold text-sm w-5 text-center text-slate-500">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</span>
-            <div class="w-8 h-8 rounded-xl border border-white shadow-sm flex items-center justify-center text-base text-white shrink-0" style="background:${p.color}">${p.avatar}</div>
-            <div class="min-w-0">
-              <div class="font-bold text-sm text-slate-800 truncate">${p.name} ${p.id === myUserId && isOnline ? '<span class="text-[10px] text-emerald-600">(You)</span>' : ''}</div>
-              <div class="text-[11px] font-semibold text-slate-500">Tile ${p.tile}/${TOTAL_TILES}</div>
-            </div>
-          </div>
-          <div class="font-display font-bold text-indigo-600 text-sm shrink-0">${p.score} pts</div>
-        `;
-        lb.appendChild(row);
-      });
+        camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 200);
+        camera.position.copy(defaultCamPos);
 
-      renderTokens();
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        container.appendChild(renderer.domElement);
+
+        if (typeof THREE.OrbitControls !== 'undefined') {
+          controls = new THREE.OrbitControls(camera, renderer.domElement);
+          controls.enableDamping = true;
+          controls.dampingFactor = 0.07;
+          controls.target.copy(defaultTarget);
+          controls.minDistance = 12;
+          controls.maxDistance = 68;
+          controls.maxPolarAngle = Math.PI / 2 - 0.05;
+          controls.update();
+        }
+
+        // Lighting
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.9);
+        scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        dirLight.position.set(18, 30, 16);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 85;
+        const d = 22;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        boardGroup = new THREE.Group();
+        tokensGroup = new THREE.Group();
+        decorGroup = new THREE.Group();
+        scene.add(boardGroup);
+        scene.add(tokensGroup);
+        scene.add(decorGroup);
+
+        build3DEnvironment();
+        build3DBoard();
+        build3DLaddersAndSlides();
+
+        window.addEventListener('resize', onResize);
+        animate();
+      } catch (err) {
+        statusMsg.textContent = err.message || 'WebGL initialization error.';
+        statusBox.classList.remove('hidden');
+      }
     }
 
-    // -------------------- QUIZ & SPEED STEP LOGIC --------------------
-    function openQuizForActivePlayer() {
-      if (isAnimating) return;
-      const p = players[currentTurnIndex % players.length];
-      if (!p) return;
+    function build3DEnvironment() {
+      const baseSize = BOARD_SPAN + 2.4;
+      const baseMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(baseSize, 1.5, baseSize),
+        new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.55, metalness: 0.1 })
+      );
+      baseMesh.position.y = -1.0;
+      baseMesh.receiveShadow = true;
+      baseMesh.castShadow = true;
+      boardGroup.add(baseMesh);
 
-      activeQuestion = questions[Math.floor(Math.random() * questions.length)];
-      document.getElementById('quizAvatar').textContent = p.avatar;
-      document.getElementById('quizPlayerLabel').textContent = `${p.name}'s Turn`;
-      document.getElementById('quizQuestionText').textContent = activeQuestion.q;
-      document.getElementById('quizFeedbackBox').classList.add('hidden');
+      const rimMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(BOARD_SPAN + 1.5, 0.45, BOARD_SPAN + 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.72, metalness: 0.05 })
+      );
+      rimMesh.position.y = -0.18;
+      rimMesh.receiveShadow = true;
+      rimMesh.castShadow = true;
+      boardGroup.add(rimMesh);
 
-      const optsGrid = document.getElementById('quizOptionsGrid');
-      optsGrid.innerHTML = '';
-      optsGrid.classList.remove('pointer-events-none', 'opacity-70');
+      const edge = BOARD_SPAN / 2 + 1.0;
+      const treeCoords = [
+        [-edge, 0.05, -edge], [edge, 0.05, -edge],
+        [-edge, 0.05, edge], [edge, 0.05, edge],
+        [-edge - 0.3, 0.05, 0.5], [edge + 0.3, 0.05, -0.5]
+      ];
+      const treePastels = [0x6ee7b7, 0xf9a8d4, 0x93c5fd, 0xfde047, 0xc4b5fd, 0x86efac];
+      treeCoords.forEach(([x, y, z], i) => {
+        const tree = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.2, 0.85, 8),
+          new THREE.MeshStandardMaterial({ color: 0xd6a574, roughness: 0.9 })
+        );
+        trunk.position.y = 0.42;
+        trunk.castShadow = true;
+        tree.add(trunk);
 
-      const labels = ['A', 'B', 'C', 'D'];
-      activeQuestion.opts.forEach((optText, idx) => {
-        const b = document.createElement('button');
-        b.className = 'btn-game text-left bg-slate-50 hover:bg-indigo-50 border-2 border-slate-200 hover:border-indigo-400 rounded-2xl p-3 font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2.5';
-        b.innerHTML = `<span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-display text-sm shrink-0">${labels[idx]}</span><span>${optText}</span>`;
-        b.onclick = () => handleQuizAnswer(idx, b);
-        optsGrid.appendChild(b);
+        const fMat = new THREE.MeshStandardMaterial({ color: treePastels[i % treePastels.length], roughness: 0.6 });
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.15, 8), fMat);
+        c1.position.y = 1.1; c1.castShadow = true; tree.add(c1);
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.9, 8), fMat);
+        c2.position.y = 1.65; c2.castShadow = true; tree.add(c2);
+        tree.position.set(x, y, z);
+        decorGroup.add(tree);
       });
 
+      // Soft Floating Clouds
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+      for (let i = 0; i < 6; i++) {
+        const cloud = new THREE.Group();
+        for (let b = 0; b < 3; b++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.9 + (b === 1 ? 0.35 : 0), 10, 10), cloudMat);
+          puff.position.set((b - 1) * 1.1, b === 1 ? 0.25 : 0, 0);
+          cloud.add(puff);
+        }
+        cloud.position.set(-22 + i * 9, 10 + (i % 2) * 2.5, -16 + (i % 3) * 10);
+        cloud.userData = { speed: 0.008 + Math.random() * 0.008 };
+        floatingClouds.push(cloud);
+        decorGroup.add(cloud);
+      }
+    }
+
+    function build3DBoard() {
+      const paletteHex = ['#fbcfe8', '#fde68a', '#bae6fd', '#ddd6fe', '#bbf7d0', '#fed7aa'];
+      const offset = (BOARD_SPAN - STEP) / 2;
+      const shape = createRoundedRectShape(TILE_SIZE, TILE_SIZE, 0.22);
+
+      for (let num = 1; num <= TOTAL_TILES; num++) {
+        const { row, col } = getTileCoords(num);
+        const x = col * STEP - offset;
+        const z = row * STEP - offset;
+        const isStart = (num === 1);
+        const isFinish = (num === TOTAL_TILES);
+
+        // Multi-layered terrace elevation: 10 distinct tiers (1-10 lowest ... 91-100 summit)
+        const tier = Math.floor((num - 1) / 10);
+        const height = 0.36 + tier * 0.34 + (isFinish ? 0.3 : 0) + (LADDERS[num] ? 0.06 : 0);
+        const colorHex = isStart ? '#6ee7b7' : isFinish ? '#fde047' : paletteHex[(row * 3 + col) % paletteHex.length];
+
+        const sideGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: height,
+          bevelEnabled: true,
+          bevelThickness: 0.05,
+          bevelSize: 0.04,
+          bevelSegments: 2
+        });
+        sideGeo.rotateX(-Math.PI / 2);
+
+        const sideMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(colorHex).multiplyScalar(0.88),
+          roughness: 0.45,
+          metalness: 0.08
+        });
+
+        const tileMesh = new THREE.Mesh(sideGeo, sideMat);
+        tileMesh.position.set(x, 0.02, z);
+        tileMesh.castShadow = true;
+        tileMesh.receiveShadow = true;
+        boardGroup.add(tileMesh);
+
+        const topTex = makeTileTopTexture(num, colorHex, isStart, isFinish);
+        const topPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(TILE_SIZE * 0.9, TILE_SIZE * 0.9),
+          new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.4, metalness: 0.05 })
+        );
+        topPlane.rotation.x = -Math.PI / 2;
+        topPlane.position.set(x, height + 0.08, z);
+        topPlane.receiveShadow = true;
+        boardGroup.add(topPlane);
+
+        tilePositions[num] = new THREE.Vector3(x, height + 0.09, z);
+
+        if (isFinish) {
+          const trophyGroup = new THREE.Group();
+          const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.25 });
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.25, 16), goldMat);
+          ped.position.y = 0.12; trophyGroup.add(ped);
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.2, 0.65, 16), goldMat);
+          cup.position.y = 0.58; trophyGroup.add(cup);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.4 }));
+          orb.position.y = 1.1; trophyGroup.add(orb);
+          trophyGroup.position.set(x, height + 0.12, z);
+          trophyMesh = trophyGroup;
+          decorGroup.add(trophyGroup);
+        }
+      }
+    }
+
+    function build3DLaddersAndSlides() {
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35, metalness: 0.15 });
+      const rungMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.4, metalness: 0.1 });
+
+      Object.entries(LADDERS).forEach(([from, to]) => {
+        const p1 = tilePositions[Number(from)].clone().add(new THREE.Vector3(0, 0.1, 0));
+        const p2 = tilePositions[Number(to)].clone().add(new THREE.Vector3(0, 0.1, 0));
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(0.26);
+
+        [-1, 1].forEach(sign => {
+          const s1 = p1.clone().add(side.clone().multiplyScalar(sign));
+          const s2 = p2.clone().add(side.clone().multiplyScalar(sign));
+          const mid = new THREE.Vector3().addVectors(s1, s2).multiplyScalar(0.5);
+          const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 10), railMat);
+          rail.position.copy(mid);
+          rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          rail.castShadow = true;
+          boardGroup.add(rail);
+        });
+
+        const rungs = Math.max(4, Math.floor(len / 0.85));
+        for (let r = 1; r < rungs; r++) {
+          const t = r / rungs;
+          const center = new THREE.Vector3().lerpVectors(p1, p2, t);
+          const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.56, 8), rungMat);
+          rung.position.copy(center);
+          rung.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), side.clone().normalize());
+          rung.castShadow = true;
+          boardGroup.add(rung);
+        }
+      });
+
+      const slideColors = [0xf9a8d4, 0xfdba74, 0xc4b5fd, 0x7dd3fc, 0xfda4af, 0xf0abfc];
+      const stripeColors = [0xfce7f3, 0xffedd5, 0xede9fe, 0xe0f2fe, 0xffe4e6, 0xfae8ff];
+      ladderCurves = {};
+      snakeCurves = {};
+
+      // Store ladder paths for climb animations
+      Object.entries(LADDERS).forEach(([from, to]) => {
+        const p1 = tilePositions[Number(from)].clone().add(new THREE.Vector3(0, 0.12, 0));
+        const p2 = tilePositions[Number(to)].clone().add(new THREE.Vector3(0, 0.12, 0));
+        ladderCurves[Number(from)] = new THREE.LineCurve3(p1, p2);
+      });
+
+      // Build cute 3D Snakes instead of plain tubes
+      Object.entries(SLIDES).forEach(([from, to], idx) => {
+        const p1 = tilePositions[Number(from)].clone().add(new THREE.Vector3(0, 0.28, 0));
+        const p2 = tilePositions[Number(to)].clone().add(new THREE.Vector3(0, 0.18, 0));
+        const dirSide = (idx % 2 === 0 ? 1 : -1);
+
+        const c1 = new THREE.Vector3().lerpVectors(p1, p2, 0.33);
+        c1.y += 1.25;
+        c1.x += dirSide * 1.45;
+        const c2 = new THREE.Vector3().lerpVectors(p1, p2, 0.66);
+        c2.y += 0.9;
+        c2.x -= dirSide * 1.15;
+
+        const curve = new THREE.CatmullRomCurve3([p1, c1, c2, p2]);
+        const bodyColor = slideColors[idx % slideColors.length];
+        const stripeColor = stripeColors[idx % stripeColors.length];
+        snakeCurves[Number(from)] = { curve, color: bodyColor };
+
+        const snakeGroup = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.32, metalness: 0.12 });
+        const stripeMat = new THREE.MeshStandardMaterial({ color: stripeColor, roughness: 0.38, metalness: 0.08 });
+
+        // Curved body tube
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.2, 12, false), bodyMat);
+        tube.castShadow = true;
+        tube.receiveShadow = true;
+        snakeGroup.add(tube);
+
+        // Pastel rings along the snake body
+        for (let r = 1; r <= 7; r++) {
+          const t = r / 8;
+          const pt = curve.getPointAt(t);
+          const tan = curve.getTangentAt(t);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.045, 8, 16), stripeMat);
+          ring.position.copy(pt);
+          ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+          snakeGroup.add(ring);
+        }
+
+        // Cute sculpted Snake Head at the top tile (from)
+        const headGroup = new THREE.Group();
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), bodyMat);
+        headMesh.scale.set(1.05, 0.82, 1.25);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        // Eyes
+        const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+        [-0.14, 0.14].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), eyeWhiteMat);
+          eye.position.set(ex, 0.14, 0.2);
+          headGroup.add(eye);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), pupilMat);
+          pupil.position.set(ex, 0.15, 0.27);
+          headGroup.add(pupil);
+        });
+
+        // Tiny forked tongue
+        const tongueMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 });
+        const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.02, 0.24), tongueMat);
+        tongue.position.set(0, -0.06, 0.42);
+        headGroup.add(tongue);
+
+        headGroup.position.copy(p1);
+        const lookBack = curve.getPointAt(0.08);
+        const awayDir = new THREE.Vector3().subVectors(p1, lookBack).normalize();
+        headGroup.lookAt(p1.clone().add(awayDir));
+        snakeGroup.add(headGroup);
+
+        // Tail tip cone at the bottom tile (to)
+        const tailTip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 12), bodyMat);
+        tailTip.position.copy(p2);
+        const tailTan = curve.getTangentAt(0.98);
+        tailTip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tailTan);
+        snakeGroup.add(tailTip);
+
+        boardGroup.add(snakeGroup);
+      });
+    }
+
+    function createPawnMesh(colorHex) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.18 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.18, 16), mat);
+      base.position.y = 0.09; base.castShadow = true; g.add(base);
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 16), mat);
+      body.position.y = 0.38; body.castShadow = true; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), mat);
+      head.position.y = 0.7; head.castShadow = true; g.add(head);
+      return g;
+    }
+
+    function renderTokens() {
+      if (!tokensGroup) return;
+      const aliveIds = new Set(players.map(p => p.id));
+      Object.keys(tokenMeshes).forEach(id => {
+        if (!aliveIds.has(id)) {
+          tokensGroup.remove(tokenMeshes[id].group);
+          delete tokenMeshes[id];
+        }
+      });
+
+      // Group players by tile so crowded tiles arrange cleanly in a grid
+      const byTile = {};
+      players.forEach(p => {
+        const t = Math.min(TOTAL_TILES, Math.max(1, p.pos || 1));
+        if (!byTile[t]) byTile[t] = [];
+        byTile[t].push(p);
+      });
+
+      Object.entries(byTile).forEach(([tileNum, groupPlayers]) => {
+        const basePos = tilePositions[Number(tileNum)];
+        if (!basePos) return;
+        const count = groupPlayers.length;
+        const cols = Math.ceil(Math.sqrt(count));
+        const spacing = count > 9 ? 0.28 : count > 4 ? 0.42 : 0.58;
+        const scale = count > 16 ? 0.55 : count > 4 ? 0.78 : 1.0;
+
+        groupPlayers.forEach((p, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const ox = (c - (cols - 1) / 2) * spacing;
+          const oz = (r - (Math.ceil(count / cols) - 1) / 2) * spacing;
+          const target = new THREE.Vector3(basePos.x + ox, basePos.y, basePos.z + oz);
+
+          if (!tokenMeshes[p.id]) {
+            const mesh = createPawnMesh(p.color || PLAYER_COLORS[idx % PLAYER_COLORS.length]);
+            mesh.position.copy(target);
+            tokensGroup.add(mesh);
+            tokenMeshes[p.id] = { group: mesh, targetPos: target.clone(), currentTile: p.pos };
+          } else {
+            tokenMeshes[p.id].targetPos.copy(target);
+            tokenMeshes[p.id].currentTile = p.pos;
+          }
+          tokenMeshes[p.id].group.scale.setScalar(scale);
+        });
+      });
+
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      const sorted = [...players].sort((a, b) => {
+        const aFin = finishedOrder.indexOf(a.id);
+        const bFin = finishedOrder.indexOf(b.id);
+        if (aFin !== -1 && bFin !== -1) return aFin - bFin;
+        if (aFin !== -1) return -1;
+        if (bFin !== -1) return 1;
+        return (b.pos || 1) - (a.pos || 1);
+      });
+
+      const getRate = (p) => {
+        const total = p.total || 0;
+        if (total === 0) return '0%';
+        return `${Math.round(((p.correct || 0) / total) * 100)}%`;
+      };
+
+      // 1. Animated Top 3 Podium
+      const podium = document.getElementById('podiumContainer');
+      if (podium) {
+        if (sorted.length === 0) {
+          podium.innerHTML = '<p class="text-xs text-slate-500 py-4">Start a game to see the Top 3 podium!</p>';
+        } else {
+          const slots = [
+            { rank: 2, p: sorted[1], h: 'h-24', bg: 'from-slate-200 to-slate-300', badge: '🥈', extra: '' },
+            { rank: 1, p: sorted[0], h: 'h-32', bg: 'from-amber-200 to-yellow-300', badge: '🥇', extra: 'podium-1' },
+            { rank: 3, p: sorted[2], h: 'h-20', bg: 'from-orange-200 to-amber-300', badge: '🥉', extra: '' }
+          ];
+          podium.innerHTML = slots.map(s => {
+            if (!s.p) return `<div class="w-24 sm:w-28 text-center opacity-30"><div class="${s.h} rounded-t-2xl bg-slate-200 flex items-center justify-center text-xs font-bold">—</div></div>`;
+            const isFin = finishedOrder.includes(s.p.id);
+            return `
+              <div class="w-24 sm:w-28 flex flex-col items-center ${s.extra}">
+                <div class="text-2xl mb-1">${s.rank === 1 ? '<span class="crown-anim">👑</span>' : s.badge}</div>
+                <div class="w-9 h-9 rounded-full border-2 border-white shadow-md mb-1 flex items-center justify-center text-white font-bold text-xs" style="background:${s.p.color}">${(s.p.name || '?').slice(0,2).toUpperCase()}</div>
+                <p class="text-[11px] font-bold text-slate-800 truncate w-full text-center mb-1">${s.p.name}</p>
+                <div class="w-full ${s.h} rounded-t-2xl bg-gradient-to-b ${s.bg} border-2 border-white shadow-inner flex flex-col items-center justify-center px-1">
+                  <span class="font-game text-lg font-bold text-slate-800">#${s.rank}</span>
+                  <span class="text-[10px] font-semibold text-slate-700">${isFin ? 'Finished!' : `Tile ${s.p.pos || 1}`}</span>
+                  <span class="text-[10px] font-bold text-emerald-700 mt-0.5">✅ ${getRate(s.p)}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 2. Full Rankings List
+      const list = document.getElementById('leaderboardList');
+      if (list) {
+        list.innerHTML = '';
+        sorted.forEach((p, idx) => {
+          const isFin = finishedOrder.includes(p.id);
+          const card = document.createElement('div');
+          card.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs';
+          card.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-game font-bold text-slate-500 w-5">#${idx + 1}</span>
+              <span class="w-3 h-3 rounded-full shrink-0" style="background:${p.color}"></span>
+              <div class="min-w-0">
+                <p class="font-semibold text-slate-700 truncate">${p.name} ${isFin ? '🏁' : ''}</p>
+                <p class="text-[10px] font-semibold text-emerald-600">Correct: ${getRate(p)} (${p.correct || 0}/${p.total || 0})</p>
+              </div>
+            </div>
+            <span class="font-game font-bold text-slate-900 shrink-0">${p.pos}/${TOTAL_TILES}</span>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      // 3. Question Analytics & Pie Charts
+      renderQuestionAnalytics();
+    }
+
+    function renderQuestionAnalytics() {
+      const grid = document.getElementById('analyticsGrid');
+      const badge = document.getElementById('mostWrongBadge');
+      if (!grid || !badge) return;
+
+      grid.innerHTML = '';
+      let worstQ = null;
+      let worstWrong = 0;
+
+      questions.forEach((item, idx) => {
+        const st = questionStats[item.q] || { correct: 0, wrong: 0 };
+        const total = st.correct + st.wrong;
+        if (st.wrong > worstWrong) {
+          worstWrong = st.wrong;
+          worstQ = `Q${idx + 1}: "${item.q}" (${st.wrong} wrong)`;
+        }
+
+        const correctPct = total > 0 ? Math.round((st.correct / total) * 100) : 0;
+        const wrongPct = total > 0 ? 100 - correctPct : 0;
+
+        // SVG Pie Chart slice calculation
+        const r = 24;
+        const circ = 2 * Math.PI * r;
+        const correctDash = total > 0 ? (correctPct / 100) * circ : 0;
+        const wrongDash = total > 0 ? (wrongPct / 100) * circ : 0;
+
+        const card = document.createElement('div');
+        card.className = 'flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200';
+        card.innerHTML = `
+          <svg width="64" height="64" viewBox="0 0 64 64" class="shrink-0 -rotate-90">
+            <circle cx="32" cy="32" r="${r}" fill="transparent" stroke="#e2e8f0" stroke-width="16"></circle>
+            ${total > 0 ? `
+              <circle cx="32" cy="32" r="${r}" fill="transparent" stroke="#34d399" stroke-width="16" stroke-dasharray="${correctDash} ${circ}"></circle>
+              <circle cx="32" cy="32" r="${r}" fill="transparent" stroke="#fb7185" stroke-width="16" stroke-dasharray="${wrongDash} ${circ}" stroke-dashoffset="-${correctDash}"></circle>
+            ` : ''}
+          </svg>
+          <div class="min-w-0 flex-1 text-xs">
+            <p class="font-bold text-slate-800 line-clamp-2">${idx + 1}. ${item.q}</p>
+            <div class="flex flex-wrap items-center gap-2 mt-1 font-semibold">
+              <span class="text-emerald-600">✅ ${correctPct}% (${st.correct})</span>
+              <span class="text-rose-600">❌ ${wrongPct}% (${st.wrong})</span>
+            </div>
+            ${total === 0 ? '<p class="text-[10px] text-slate-400 mt-0.5">Not answered yet</p>' : ''}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      if (worstQ) {
+        badge.textContent = `Most Wrong: ${worstQ}`;
+      } else {
+        badge.textContent = 'No wrong answers yet';
+      }
+    }
+
+    function onResize() {
+      const container = document.getElementById('boardContainer');
+      if (!container || !renderer || !camera) return;
+      const w = Math.max(container.clientWidth, 240);
+      const h = Math.max(container.clientHeight, 240);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (controls) controls.update();
+
+      const t = performance.now() * 0.002;
+      floatingClouds.forEach(c => {
+        c.position.x += c.userData.speed;
+        if (c.position.x > 30) c.position.x = -30;
+      });
+      if (trophyMesh) {
+        trophyMesh.rotation.y = t * 0.8;
+        trophyMesh.position.y += Math.sin(t * 2) * 0.0015;
+      }
+
+      Object.values(tokenMeshes).forEach(item => {
+        if (item.anim) {
+          item.anim.progress += 0.018;
+          const p = Math.min(1, item.anim.progress);
+
+          if (item.anim.type === 'ladder') {
+            const pt = item.anim.curve.getPointAt(p);
+            const waddle = Math.sin(p * Math.PI * 6) * 0.08;
+            item.group.position.set(pt.x + waddle, pt.y + 0.12, pt.z);
+            item.group.rotation.z = Math.sin(p * Math.PI * 6) * 0.18;
+            if (p >= 1) {
+              item.group.rotation.z = 0;
+              item.anim = null;
+            }
+          } else if (item.anim.type === 'snake') {
+            // Phase 1: gulp into mouth (0..0.15)
+            // Phase 2: moving bulge travels down body (0.15..0.85)
+            // Phase 3: pop out at tail (0.85..1.0)
+            if (p < 0.15) {
+              const s = 1 - (p / 0.15);
+              item.group.scale.setScalar(Math.max(0.05, s * item.anim.baseScale));
+              const mouth = item.anim.curve.getPointAt(0);
+              item.group.position.lerp(mouth, 0.3);
+            } else if (p < 0.85) {
+              item.group.visible = false;
+              const bt = (p - 0.15) / 0.7;
+              const pt = item.anim.curve.getPointAt(bt);
+              if (item.anim.bulgeMesh) {
+                item.anim.bulgeMesh.visible = true;
+                item.anim.bulgeMesh.position.copy(pt);
+              }
+            } else {
+              if (item.anim.bulgeMesh) item.anim.bulgeMesh.visible = false;
+              item.group.visible = true;
+              const outT = (p - 0.85) / 0.15;
+              item.group.scale.setScalar(Math.max(0.05, outT * item.anim.baseScale));
+              const bounce = Math.sin(outT * Math.PI) * 0.45;
+              item.group.position.set(item.targetPos.x, item.targetPos.y + bounce, item.targetPos.z);
+            }
+
+            if (p >= 1) {
+              item.group.visible = true;
+              item.group.scale.setScalar(item.anim.baseScale);
+              if (item.anim.bulgeMesh) {
+                boardGroup.remove(item.anim.bulgeMesh);
+              }
+              item.anim = null;
+            }
+          }
+        } else {
+          item.group.position.lerp(item.targetPos, 0.14);
+        }
+      });
+
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    // ==================== GAMEPLAY LOGIC ====================
+    function stopSimulation() {
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+      }
+      const btn = document.getElementById('btnSim20');
+      if (btn) btn.textContent = '🧪 Simulate 20 Players';
+    }
+
+    function start20PlayerSimulation() {
+      if (simInterval) {
+        stopSimulation();
+        document.getElementById('turnStatusText').innerHTML = 'Simulation paused.';
+        return;
+      }
+
+      gameMode = 'sim';
+      simRound = 0;
+      finishedOrder = [];
+      questionStats = {};
+      players = Array.from({ length: 20 }, (_, i) => ({
+        id: `sim-${i + 1}`,
+        name: `Player ${i + 1}`,
+        pos: 1,
+        correct: 0,
+        total: 0,
+        color: PLAYER_COLORS[i % PLAYER_COLORS.length]
+      }));
+
+      document.getElementById('btnAnswerAction').disabled = true;
+      document.getElementById('roomInfoBar').classList.add('hidden');
+      document.getElementById('btnSim20').textContent = '⏹ Stop Simulation';
+      document.getElementById('turnStatusText').innerHTML = '🧪 <strong>20-Player Simulation:</strong> Round 0 — All 20 pawns on Tile 1!';
+      renderTokens();
+      showToast('20 players spawned on Tile 1! Racing until Top 3 finish!');
+
+      simInterval = setInterval(() => {
+        simRound++;
+        const q = questions[Math.floor(Math.random() * questions.length)];
+        if (!questionStats[q.q]) questionStats[q.q] = { correct: 0, wrong: 0 };
+
+        let specialEvents = [];
+
+        players.forEach(p => {
+          // Skip players who already finished
+          if (finishedOrder.includes(p.id) || finishedOrder.length >= 3) return;
+
+          p.total++;
+          const isCorrect = Math.random() > 0.28; // ~72% correct rate
+          if (isCorrect) {
+            p.correct++;
+            questionStats[q.q].correct++;
+            const steps = Math.floor(Math.random() * 5) + 1;
+            const msg = applyMoveWithLaddersAndSlides(p, steps);
+            if (msg.includes('🪜') || msg.includes('🐍')) {
+              specialEvents.push(msg);
+            }
+            if (p.pos >= TOTAL_TILES) {
+              finishedOrder.push(p.id);
+              showToast(`🏅 #${finishedOrder.length} ${p.name} finished!`, 3000);
+            }
+          } else {
+            questionStats[q.q].wrong++;
+          }
+        });
+
+        renderTokens();
+
+        if (finishedOrder.length >= 3) {
+          stopSimulation();
+          const topNames = finishedOrder.map((id, idx) => {
+            const pl = players.find(x => x.id === id);
+            const rate = pl.total ? Math.round((pl.correct / pl.total) * 100) : 0;
+            return `#${idx + 1} ${pl.name} (${rate}%)`;
+          }).join(' • ');
+          document.getElementById('turnStatusText').innerHTML = `🏆 <strong>Game Over — Top 3 Finished!</strong> ${topNames}`;
+          showToast('🏆 Top 3 players finished! Opening Leaderboard...', 4500);
+          renderLeaderboard();
+          document.getElementById('leaderboardModal').classList.remove('hidden');
+          return;
+        }
+
+        const leader = [...players].sort((a, b) => b.pos - a.pos)[0];
+        const finBadge = finishedOrder.length > 0 ? ` • Finished: ${finishedOrder.length}/3` : '';
+        const eventNote = specialEvents.length > 0 ? ` • ${specialEvents[0]}` : '';
+        document.getElementById('turnStatusText').innerHTML =
+          `🧪 <strong>Round ${simRound}</strong> — Leader: <strong>${leader.name}</strong> (Tile ${leader.pos})${finBadge}${eventNote}`;
+      }, 1800);
+    }
+
+    function startLocalGame() {
+      stopSimulation();
+      gameMode = 'local';
+      isHost = true;
+      currentRoomCode = null;
+      finishedOrder = [];
+      players = [
+        { id: 'local-player', name: 'You', pos: 1, correct: 0, total: 0, color: PLAYER_COLORS[0] },
+        { id: 'bot-1', name: 'Pastel Bot', pos: 1, correct: 0, total: 0, color: PLAYER_COLORS[1] }
+      ];
+      currentTurnIdx = 0;
+      document.getElementById('roomInfoBar').classList.add('hidden');
+      document.getElementById('btnAnswerAction').disabled = false;
+      document.getElementById('turnStatusText').innerHTML = 'Your turn! Answer fast for bonus steps (up to <strong>+5</strong>).';
+      document.getElementById('btnBankSoal').classList.remove('hidden');
+      renderTokens();
+      showToast('Local vs Bot started! Good luck!');
+      // Auto-open the first question right away
+      setTimeout(() => {
+        if (gameMode === 'local') openQuizModal();
+      }, 650);
+    }
+
+    function applyMoveWithLaddersAndSlides(player, steps) {
+      let nextPos = (player.pos || 1) + steps;
+      let msg = `${player.name} +${steps}`;
+
+      if (nextPos > TOTAL_TILES) {
+        const overshoot = nextPos - TOTAL_TILES;
+        nextPos = TOTAL_TILES - overshoot;
+        msg += ` → bounced back to Tile ${nextPos}!`;
+      } else {
+        msg += ` → Tile ${nextPos}`;
+      }
+
+      if (LADDERS[nextPos]) {
+        const dest = LADDERS[nextPos];
+        msg += ` 🪜 Ladder to ${dest}!`;
+        triggerSpecialAnim(player.id, 'ladder', nextPos);
+        nextPos = dest;
+      } else if (SLIDES[nextPos]) {
+        const dest = SLIDES[nextPos];
+        msg += ` 🐍 Gulped by snake to ${dest}!`;
+        triggerSpecialAnim(player.id, 'snake', nextPos);
+        nextPos = dest;
+      }
+      player.pos = nextPos;
+      return msg;
+    }
+
+    function triggerSpecialAnim(playerId, type, fromTile) {
+      const tm = tokenMeshes[playerId];
+      if (!tm) return;
+      if (type === 'ladder' && ladderCurves[fromTile]) {
+        tm.anim = { type: 'ladder', curve: ladderCurves[fromTile], progress: 0, baseScale: tm.group.scale.x };
+      } else if (type === 'snake' && snakeCurves[fromTile]) {
+        const sc = snakeCurves[fromTile];
+        const bulge = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 12, 12),
+          new THREE.MeshStandardMaterial({ color: sc.color, roughness: 0.35 })
+        );
+        bulge.visible = false;
+        boardGroup.add(bulge);
+        tm.anim = { type: 'snake', curve: sc.curve, bulgeMesh: bulge, progress: 0, baseScale: tm.group.scale.x };
+      }
+    }
+
+    function openQuizModal() {
+      if (questions.length === 0) {
+        showToast('Add a question in Bank Soal first!');
+        return;
+      }
+      currentQuestionIdx = Math.floor(Math.random() * questions.length);
+      const q = questions[currentQuestionIdx];
+      document.getElementById('quizQuestionText').textContent = q.q;
+      document.getElementById('quizFeedback').textContent = '';
+      const optsDiv = document.getElementById('quizOptions');
+      optsDiv.innerHTML = '';
+      q.opts.forEach((optText, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-game px-4 py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-slate-800 font-semibold text-sm border border-sky-200 text-left';
+        btn.textContent = `${['A', 'B', 'C', 'D'][i]}. ${optText}`;
+        btn.onclick = () => submitLocalAnswer(i);
+        optsDiv.appendChild(btn);
+      });
       document.getElementById('quizModal').classList.remove('hidden');
       startQuizTimer();
     }
 
     function startQuizTimer() {
       clearInterval(quizTimerInterval);
-      quizStartTime = performance.now();
-      const timerText = document.getElementById('quizTimerText');
-      const stepPreview = document.getElementById('quizStepPreview');
-      const bar = document.getElementById('quizSpeedBar');
-
+      quizStartTime = Date.now();
+      let left = 10;
+      document.getElementById('quizTimer').textContent = `${left}s`;
       quizTimerInterval = setInterval(() => {
-        const elapsed = (performance.now() - quizStartTime) / 1000;
-        const steps = speedToSteps(elapsed);
-        timerText.textContent = `${elapsed.toFixed(1)}s`;
-        stepPreview.textContent = `(+${steps})`;
-
-        const pct = Math.max(0, 100 - (elapsed / 6.0) * 100);
-        bar.style.width = `${pct}%`;
-        if (steps >= 5) bar.className = 'h-full bg-emerald-500 transition-all duration-75';
-        else if (steps === 4) bar.className = 'h-full bg-sky-500 transition-all duration-75';
-        else if (steps === 3) bar.className = 'h-full bg-indigo-500 transition-all duration-75';
-        else if (steps === 2) bar.className = 'h-full bg-amber-500 transition-all duration-75';
-        else bar.className = 'h-full bg-rose-500 transition-all duration-75';
-      }, 60);
+        left--;
+        document.getElementById('quizTimer').textContent = `${Math.max(0, left)}s`;
+        if (left <= 0) {
+          clearInterval(quizTimerInterval);
+          submitLocalAnswer(-1);
+        }
+      }, 1000);
     }
 
-    function handleQuizAnswer(selectedIdx, clickedBtn) {
+    function submitLocalAnswer(choiceIdx) {
       clearInterval(quizTimerInterval);
-      const elapsed = (performance.now() - quizStartTime) / 1000;
-      const p = players[currentTurnIndex % players.length];
-      const optsGrid = document.getElementById('quizOptionsGrid');
-      optsGrid.classList.add('pointer-events-none');
+      const q = questions[currentQuestionIdx];
+      const elapsed = (Date.now() - quizStartTime) / 1000;
+      const isCorrect = choiceIdx === q.a;
+      const player = players[0];
+      player.total = (player.total || 0) + 1;
 
-      const correct = (selectedIdx === activeQuestion.ans);
-      const fbBox = document.getElementById('quizFeedbackBox');
-      const fbTitle = document.getElementById('quizFeedbackTitle');
-      const fbSub = document.getElementById('quizFeedbackSub');
-      fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'bg-rose-50', 'border-rose-300');
-
-      const buttons = optsGrid.querySelectorAll('button');
-      if (buttons[activeQuestion.ans]) {
-        buttons[activeQuestion.ans].classList.add('bg-emerald-100', 'border-emerald-500');
-      }
-
-      if (correct) {
-        sfxCorrect();
-        const steps = speedToSteps(elapsed);
-        pendingStepsAfterQuiz = steps;
-        p.score += 100;
-        fbBox.classList.add('bg-emerald-50', 'border-emerald-300');
-        fbTitle.className = 'font-display text-xl font-bold text-emerald-700';
-        fbTitle.textContent = `⚡ ${elapsed.toFixed(1)}s! +${steps} STEPS!`;
-        fbSub.className = 'text-sm font-semibold text-emerald-800';
-        fbSub.textContent = `Awesome speed! ${p.name} earns +100 pts and hops forward ${steps} tiles.`;
-      } else {
-        sfxWrong();
-        if (clickedBtn) clickedBtn.classList.add('bg-rose-100', 'border-rose-500');
-        pendingStepsAfterQuiz = 0;
-        p.score = Math.max(0, p.score - 50);
-        fbBox.classList.add('bg-rose-50', 'border-rose-300');
-        fbTitle.className = 'font-display text-xl font-bold text-rose-700';
-        fbTitle.textContent = `Oops! Wrong Answer`;
-        fbSub.className = 'text-sm font-semibold text-rose-800';
-        fbSub.textContent = `-50 pts! Correct answer: ${activeQuestion.opts[activeQuestion.ans]}`;
-      }
-      updateUI();
-    }
-
-    async function movePlayerBySteps(p, steps) {
-      isAnimating = true;
-      updateUI();
-
-      for (let i = 0; i < steps; i++) {
-        if (p.tile >= TOTAL_TILES) break;
-        p.tile += 1;
-        sfxHop();
-        renderTokens(p.id);
-        await new Promise(r => setTimeout(r, 270));
-      }
-
-      let logMsg = steps > 0 ? `${p.name} hopped +${steps} to tile ${p.tile}!` : `${p.name} stayed on tile ${p.tile}.`;
-
-      if (LADDERS[p.tile]) {
-        const dest = LADDERS[p.tile];
-        logMsg = `🪜 ${p.name} climbed a ladder from ${p.tile} to ${dest}!`;
-        showToast(logMsg);
-        sfxLadder();
-        await new Promise(r => setTimeout(r, 320));
-        p.tile = dest;
-        renderTokens(p.id);
-        await new Promise(r => setTimeout(r, 300));
-      } else if (SLIDES[p.tile]) {
-        const dest = SLIDES[p.tile];
-        logMsg = `🛝 Oh no! ${p.name} slid down from ${p.tile} to ${dest}!`;
-        showToast(logMsg);
-        sfxSlide();
-        await new Promise(r => setTimeout(r, 320));
-        p.tile = dest;
-        renderTokens(p.id);
-        await new Promise(r => setTimeout(r, 300));
-      }
-
-      document.getElementById('lastEventLog').textContent = logMsg;
-      isAnimating = false;
-
-      if (p.tile >= TOTAL_TILES) {
-        if (isOnline) {
-          await pushOnlineState({ status: 'ended', lastLog: `🏆 ${p.name} reached Finish and won!` });
-        }
-        triggerWin(p);
-        return;
-      }
-
-      await advanceTurn(logMsg);
-    }
-
-    async function advanceTurn(logMsg = '') {
-      currentTurnIndex = (currentTurnIndex + 1) % players.length;
-      if (isOnline) {
-        await pushOnlineState({ lastLog: logMsg || document.getElementById('lastEventLog').textContent });
-      }
-      updateUI();
-
-      const nextP = players[currentTurnIndex];
-      if (!isOnline && nextP && nextP.isBot) {
-        setTimeout(runBotTurn, 900);
-      }
-    }
-
-    async function runBotTurn() {
-      const bot = players[currentTurnIndex];
-      if (!bot || !bot.isBot) return;
-      document.getElementById('lastEventLog').textContent = `🤖 ${bot.name} is answering...`;
-      await new Promise(r => setTimeout(r, 1200));
-
-      const isCorrect = Math.random() < 0.78;
+      // Record analytics for this question
+      if (!questionStats[q.q]) questionStats[q.q] = { correct: 0, wrong: 0 };
       if (isCorrect) {
-        const fakeTime = 1.4 + Math.random() * 4.5;
-        const steps = speedToSteps(fakeTime);
-        bot.score += 100;
-        sfxCorrect();
-        document.getElementById('lastEventLog').textContent = `🤖 ${bot.name} answered in ${fakeTime.toFixed(1)}s (+${steps} steps)!`;
-        await movePlayerBySteps(bot, steps);
+        player.correct = (player.correct || 0) + 1;
+        questionStats[q.q].correct++;
       } else {
-        bot.score = Math.max(0, bot.score - 50);
-        sfxWrong();
-        document.getElementById('lastEventLog').textContent = `🤖 ${bot.name} missed the question (-50 pts).`;
-        await movePlayerBySteps(bot, 0);
+        questionStats[q.q].wrong++;
       }
-    }
 
-    function triggerWin(winner) {
-      sfxWin();
-      document.getElementById('winTitle').textContent = `${winner.avatar} ${winner.name} Wins!`;
-      document.getElementById('winSub').textContent = `Finished with ${winner.score} points on tile ${winner.tile}!`;
-      document.getElementById('winModal').classList.remove('hidden');
-      spawnConfetti();
-    }
+      renderTokens();
 
-    function spawnConfetti() {
-      const cols = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#ec4899', '#a855f7'];
-      for (let i = 0; i < 65; i++) {
-        const el = document.createElement('div');
-        el.className = 'confetti-piece';
-        el.style.left = `${Math.random() * 100}vw`;
-        el.style.backgroundColor = cols[Math.floor(Math.random() * cols.length)];
-        el.style.animationDuration = `${2 + Math.random() * 2.5}s`;
-        el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
-        document.body.appendChild(el);
-        setTimeout(() => el.remove(), 4600);
-      }
-    }
-
-    // -------------------- SETUP / LOBBY --------------------
-    function buildSetupRows() {
-      const list = document.getElementById('setupPlayersList');
-      list.innerHTML = '';
-      const count = localMode === 'bot' ? 2 : localPlayerCount;
-
-      for (let i = 0; i < count; i++) {
-        const isBotRow = (localMode === 'bot' && i === 1);
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 bg-slate-50 p-2 rounded-2xl border border-slate-200';
-        row.innerHTML = `
-          <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg text-white shrink-0" style="background:${COLORS[i]}">${isBotRow ? '🤖' : AVATARS[i]}</div>
-          <input data-pidx="${i}" type="text" value="${isBotRow ? 'RoboBot' : `Player ${i + 1}`}" ${isBotRow ? 'disabled' : ''} class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold text-sm outline-none focus:border-indigo-500" />
-        `;
-        list.appendChild(row);
-      }
-    }
-
-    function startLocalGame() {
-      if (onlineUnsub) { onlineUnsub(); onlineUnsub = null; }
-      isOnline = false;
-      onlineRoomCode = null;
-      document.getElementById('roomBadge').classList.add('hidden');
-
-      const inputs = document.querySelectorAll('#setupPlayersList input');
-      players = [];
-      inputs.forEach((inp, i) => {
-        const isBot = (localMode === 'bot' && i === 1);
-        players.push({
-          id: isBot ? 'bot-1' : `p-${i}`,
-          name: inp.value.trim() || (isBot ? 'RoboBot' : `Player ${i + 1}`),
-          avatar: isBot ? '🤖' : AVATARS[i % AVATARS.length],
-          color: COLORS[i % COLORS.length],
-          tile: 1,
-          score: 0,
-          isBot
-        });
-      });
-
-      currentTurnIndex = 0;
-      document.getElementById('setupModal').classList.add('hidden');
-      document.getElementById('closeSetupBtn').classList.remove('hidden');
-      document.getElementById('winModal').classList.add('hidden');
-      document.getElementById('lastEventLog').textContent = 'Race started! Answer fast for +5 steps!';
-      updateUI();
-    }
-
-    // -------------------- FIREBASE ONLINE MULTIPLAYER --------------------
-    const MANUAL_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyDOsTtToYOU9BrLUKxmqgx9VZMqpwzT2Tc",
-      authDomain: "aquatic-test.firebaseapp.com",
-      projectId: "aquatic-test",
-      storageBucket: "aquatic-test.firebasestorage.app",
-      messagingSenderId: "440061435344",
-      appId: "1:440061435344:web:f5942ebe1db7dc0fe2add5",
-      measurementId: "G-T6ZR45VNYX"
-    };
-
-    async function initFirebase() {
-      try {
-        const cfg = (typeof __firebase_config !== 'undefined')
-          ? JSON.parse(__firebase_config)
-          : MANUAL_FIREBASE_CONFIG;
-        const app = initializeApp(cfg);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
+      setTimeout(() => {
+        document.getElementById('quizModal').classList.add('hidden');
+        if (player.pos >= TOTAL_TILES) {
+          if (!finishedOrder.includes(player.id)) finishedOrder.push(player.id);
+          document.getElementById('turnStatusText').innerHTML = '🏆 <strong>You reached Tile 100 and WON!</strong>';
+          document.getElementById('btnAnswerAction').disabled = true;
+          renderLeaderboard();
+          document.getElementById('leaderboardModal').classList.remove('hidden');
+          return;
+        }
+        // Bot takes a turn
+        const bot = players[1];
+        bot.total = (bot.total || 0) + 1;
+        const botCorrect = Math.random() > 0.3;
+        if (botCorrect) {
+          bot.correct = (bot.correct || 0) + 1;
+          const bSteps = Math.floor(Math.random() * 4) + 1;
+          const bMsg = applyMoveWithLaddersAndSlides(bot, bSteps);
+          showToast(`Bot: ${bMsg}`);
         } else {
-          await signInAnonymously(auth);
+          showToast('Pastel Bot missed the question!');
         }
-        user = auth.currentUser;
-        myUserId = user?.uid || ('u-' + Math.random().toString(36).slice(2, 9));
-        return true;
-      } catch (err) {
-        console.error('Firebase init error:', err);
-        return false;
-      }
-    }
-
-    function genRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let code = '';
-      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-      return code;
-    }
-
-    async function pushOnlineState(extra = {}) {
-      if (!isOnline || !db || !onlineRoomCode || !user) return;
-      try {
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'slide_race_rooms', onlineRoomCode);
-        await updateDoc(ref, {
-          players,
-          currentTurnIndex,
-          ...extra,
-          updatedAt: Date.now()
-        });
-      } catch (e) {
-        console.error('Push state failed:', e);
-      }
-    }
-
-    function listenToRoom(code) {
-      if (onlineUnsub) onlineUnsub();
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'slide_race_rooms', code);
-      onlineUnsub = onSnapshot(ref, (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        players = data.players || [];
-        currentTurnIndex = data.currentTurnIndex || 0;
-        if (data.lastLog) document.getElementById('lastEventLog').textContent = data.lastLog;
-
-        // Waiting room UI
-        document.getElementById('waitingRoomBox').classList.remove('hidden');
-        document.getElementById('waitingRoomCode').textContent = code;
-        const wl = document.getElementById('waitingPlayersList');
-        wl.innerHTML = '';
-        players.forEach(p => {
-          const d = document.createElement('div');
-          d.className = 'flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-100';
-          d.innerHTML = `<span class="w-6 h-6 rounded-lg flex items-center justify-center text-white" style="background:${p.color}">${p.avatar}</span><span>${p.name}</span>${p.id === data.hostId ? '<span class="ml-auto text-amber-600">HOST</span>' : ''}`;
-          wl.appendChild(d);
-        });
-
-        if (isHost && data.status === 'waiting') {
-          document.getElementById('hostStartOnlineBtn').classList.remove('hidden');
-          document.getElementById('waitingHintText').classList.add('hidden');
-        } else {
-          document.getElementById('hostStartOnlineBtn').classList.add('hidden');
-          document.getElementById('waitingHintText').classList.remove('hidden');
+        renderTokens();
+        if (bot.pos >= TOTAL_TILES) {
+          if (!finishedOrder.includes(bot.id)) finishedOrder.push(bot.id);
+          document.getElementById('turnStatusText').innerHTML = '🤖 <strong>Pastel Bot reached Tile 100!</strong>';
+          document.getElementById('btnAnswerAction').disabled = true;
+          renderLeaderboard();
+          document.getElementById('leaderboardModal').classList.remove('hidden');
+          return;
         }
-
-        if (data.status === 'playing') {
-          document.getElementById('setupModal').classList.add('hidden');
-          document.getElementById('closeSetupBtn').classList.remove('hidden');
-          document.getElementById('roomBadge').classList.remove('hidden');
-          document.getElementById('roomBadge').classList.add('flex');
-          document.getElementById('roomCodeDisplay').textContent = code;
-          updateUI();
-        } else if (data.status === 'ended') {
-          const winner = [...players].sort((a, b) => b.tile - a.tile)[0];
-          if (winner) triggerWin(winner);
-          updateUI();
-        }
-      }, (err) => {
-        console.error('Room snapshot error:', err);
-        document.getElementById('onlineStatusMsg').textContent = 'Connection error. Please try again.';
-      });
+        // Auto-open the next question after a short pause so players can watch the move
+        setTimeout(() => {
+          if (gameMode === 'local' && player.pos < TOTAL_TILES && bot.pos < TOTAL_TILES) {
+            openQuizModal();
+          }
+        }, 1200);
+      }, 950);
     }
 
-    async function createOnlineRoom() {
-      const msg = document.getElementById('onlineStatusMsg');
-      msg.textContent = 'Connecting...';
-      if (!user) {
-        const ok = await initFirebase();
-        if (!ok) { msg.textContent = 'Online multiplayer is unavailable in this environment.'; return; }
-      }
-      const name = document.getElementById('onlineNameInput').value.trim() || 'Host';
-      const code = genRoomCode();
-      onlineRoomCode = code;
-      isOnline = true;
-      isHost = true;
-
-      players = [{
-        id: myUserId,
-        name,
-        avatar: selectedOnlineAvatar,
-        color: COLORS[0],
-        tile: 1,
-        score: 0,
-        isBot: false
-      }];
-      currentTurnIndex = 0;
-
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'slide_race_rooms', code);
-      await setDoc(ref, {
-        hostId: myUserId,
-        status: 'waiting',
-        players,
-        currentTurnIndex: 0,
-        lastLog: `Room ${code} created! Waiting for players...`,
-        createdAt: Date.now()
-      });
-
-      msg.textContent = `Room ${code} ready! Share the code with friends.`;
-      listenToRoom(code);
-    }
-
-    async function joinOnlineRoom() {
-      const msg = document.getElementById('onlineStatusMsg');
-      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
-      if (code.length < 4) { msg.textContent = 'Please enter a valid room code.'; return; }
-      msg.textContent = 'Joining room...';
-      if (!user) {
-        const ok = await initFirebase();
-        if (!ok) { msg.textContent = 'Online multiplayer is unavailable in this environment.'; return; }
-      }
-
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'slide_race_rooms', code);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) { msg.textContent = 'Room not found. Check the code!'; return; }
-
-      const data = snap.data();
-      const existing = (data.players || []).some(p => p.id === myUserId);
-      const name = document.getElementById('onlineNameInput').value.trim() || `Player ${(data.players?.length || 0) + 1}`;
-      const newPlayers = existing ? data.players : [...(data.players || []), {
-        id: myUserId,
-        name,
-        avatar: selectedOnlineAvatar,
-        color: COLORS[(data.players?.length || 0) % COLORS.length],
-        tile: 1,
-        score: 0,
-        isBot: false
-      }];
-
-      onlineRoomCode = code;
-      isOnline = true;
-      isHost = (data.hostId === myUserId);
-      await updateDoc(ref, { players: newPlayers });
-      msg.textContent = `Joined room ${code}!`;
-      listenToRoom(code);
-    }
-
-    // -------------------- QUESTION BANK UI --------------------
+    // ==================== BANK SOAL ====================
     function renderBankList() {
-      const list = document.getElementById('bankList');
+      const list = document.getElementById('questionBankList');
       list.innerHTML = '';
       questions.forEach((item, idx) => {
-        const card = document.createElement('div');
-        card.className = 'flex items-start justify-between gap-2 bg-white border border-slate-200 rounded-xl p-2.5 text-xs';
-        card.innerHTML = `
+        const row = document.createElement('div');
+        row.className = 'flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs';
+        row.innerHTML = `
           <div>
-            <div class="font-bold text-slate-800">${idx + 1}. ${item.q}</div>
-            <div class="text-slate-500 mt-0.5">Answer: <span class="text-emerald-600 font-bold">${item.opts[item.ans]}</span></div>
+            <p class="font-bold text-slate-800">${idx + 1}. ${item.q}</p>
+            <p class="text-slate-500 mt-0.5">Ans: ${['A', 'B', 'C', 'D'][item.a]} (${item.opts[item.a]})</p>
           </div>
-          <button data-del="${idx}" class="text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg font-bold">Delete</button>
+          <button data-del="${idx}" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold">Del</button>
         `;
-        card.querySelector('button').onclick = () => {
-          if (questions.length <= 1) { showToast('Keep at least 1 question!'); return; }
+        row.querySelector('button').onclick = () => {
           questions.splice(idx, 1);
           renderBankList();
         };
-        list.appendChild(card);
+        list.appendChild(row);
       });
     }
 
-    // -------------------- EVENT LISTENERS --------------------
-    function bindEvents() {
-      document.getElementById('showQuestionBtn').onclick = openQuizForActivePlayer;
-      document.getElementById('quizContinueBtn').onclick = async () => {
-        document.getElementById('quizModal').classList.add('hidden');
-        const p = players[currentTurnIndex % players.length];
-        if (p) await movePlayerBySteps(p, pendingStepsAfterQuiz);
-      };
-
-      document.getElementById('soundToggleBtn').onclick = () => {
-        isSoundOn = !isSoundOn;
-        document.getElementById('soundToggleBtn').textContent = isSoundOn ? '🔊' : '🔇';
-      };
-
-      document.getElementById('setupBtn').onclick = () => document.getElementById('setupModal').classList.remove('hidden');
-      document.getElementById('closeSetupBtn').onclick = () => document.getElementById('setupModal').classList.add('hidden');
-
-      document.getElementById('tabLocalBtn').onclick = () => {
-        document.getElementById('localPanel').classList.remove('hidden');
-        document.getElementById('onlinePanel').classList.add('hidden');
-        document.getElementById('tabLocalBtn').className = 'flex-1 py-2 px-3 rounded-xl font-bold text-sm bg-white text-indigo-600 shadow';
-        document.getElementById('tabOnlineBtn').className = 'flex-1 py-2 px-3 rounded-xl font-bold text-sm text-slate-600 hover:bg-white/60';
-      };
-      document.getElementById('tabOnlineBtn').onclick = () => {
-        document.getElementById('onlinePanel').classList.remove('hidden');
-        document.getElementById('localPanel').classList.add('hidden');
-        document.getElementById('tabOnlineBtn').className = 'flex-1 py-2 px-3 rounded-xl font-bold text-sm bg-white text-indigo-600 shadow';
-        document.getElementById('tabLocalBtn').className = 'flex-1 py-2 px-3 rounded-xl font-bold text-sm text-slate-600 hover:bg-white/60';
-      };
-
-      document.querySelectorAll('.local-mode-btn').forEach(btn => {
-        btn.onclick = () => {
-          localMode = btn.dataset.localMode;
-          document.querySelectorAll('.local-mode-btn').forEach(b => {
-            b.className = 'local-mode-btn py-2.5 px-3 rounded-xl border-2 font-bold text-sm border-slate-200 text-slate-600';
-          });
-          btn.className = 'local-mode-btn py-2.5 px-3 rounded-xl border-2 font-bold text-sm border-indigo-500 bg-indigo-50 text-indigo-700';
-          document.getElementById('playerCountRow').classList.toggle('hidden', localMode !== 'multi');
-          buildSetupRows();
-        };
-      });
-
-      document.querySelectorAll('.pcount-btn').forEach(btn => {
-        btn.onclick = () => {
-          localPlayerCount = Number(btn.dataset.pcount);
-          document.querySelectorAll('.pcount-btn').forEach(b => {
-            b.className = 'pcount-btn flex-1 py-2 rounded-xl border-2 font-bold text-sm border-slate-200 text-slate-600';
-          });
-          btn.className = 'pcount-btn flex-1 py-2 rounded-xl border-2 font-bold text-sm border-indigo-500 bg-indigo-50 text-indigo-700';
-          buildSetupRows();
-        };
-      });
-
-      document.getElementById('startLocalGameBtn').onclick = startLocalGame;
-      document.getElementById('createRoomBtn').onclick = createOnlineRoom;
-      document.getElementById('joinRoomBtn').onclick = joinOnlineRoom;
-      document.getElementById('hostStartOnlineBtn').onclick = async () => {
-        await pushOnlineState({ status: 'playing', lastLog: 'Online race started! Answer fast for +5 steps!' });
-      };
-
-      document.getElementById('copyRoomBtn').onclick = () => {
-        if (!onlineRoomCode) return;
-        const ta = document.createElement('textarea');
-        ta.value = onlineRoomCode;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        showToast(`Copied room code: ${onlineRoomCode}`);
-      };
-
-      // Question Bank modal
-      document.getElementById('openBankBtn').onclick = () => {
-        renderBankList();
-        document.getElementById('bankModal').classList.remove('hidden');
-      };
-      document.getElementById('closeBankBtn').onclick = () => document.getElementById('bankModal').classList.add('hidden');
-      document.getElementById('addQuestionForm').onsubmit = (e) => {
-        e.preventDefault();
-        questions.push({
-          q: document.getElementById('newQText').value.trim(),
-          opts: [
-            document.getElementById('newOpt0').value.trim(),
-            document.getElementById('newOpt1').value.trim(),
-            document.getElementById('newOpt2').value.trim(),
-            document.getElementById('newOpt3').value.trim()
-          ],
-          ans: Number(document.getElementById('newQAns').value)
-        });
-        e.target.reset();
-        renderBankList();
-        showToast('Question added!');
-      };
-
-      document.getElementById('playAgainBtn').onclick = async () => {
-        document.getElementById('winModal').classList.add('hidden');
-        players.forEach(p => { p.tile = 1; p.score = 0; });
-        currentTurnIndex = 0;
-        if (isOnline) await pushOnlineState({ status: 'playing', lastLog: 'New online race started!' });
-        updateUI();
-      };
-      document.getElementById('winLobbyBtn').onclick = () => {
-        document.getElementById('winModal').classList.add('hidden');
-        document.getElementById('setupModal').classList.remove('hidden');
-      };
-
-      // Online avatar picker
-      const ap = document.getElementById('onlineAvatarPicker');
-      AVATARS.forEach((av, idx) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `w-10 h-10 rounded-xl border-2 text-xl ${idx === 0 ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'}`;
-        b.textContent = av;
-        b.onclick = () => {
-          selectedOnlineAvatar = av;
-          Array.from(ap.children).forEach(c => c.className = 'w-10 h-10 rounded-xl border-2 text-xl border-slate-200 bg-white');
-          b.className = 'w-10 h-10 rounded-xl border-2 text-xl border-indigo-500 bg-indigo-50';
-        };
-        ap.appendChild(b);
-      });
-
-      window.addEventListener('resize', () => renderTokens());
-    }
-
-    // -------------------- INIT --------------------
-    window.onload = () => {
-      buildBoard();
-      buildSetupRows();
-      bindEvents();
+    // ==================== UI WIRING ====================
+    document.getElementById('btnStartLocal').onclick = startLocalGame;
+    document.getElementById('btnSim20').onclick = start20PlayerSimulation;
+    document.getElementById('btnAnswerAction').onclick = openQuizModal;
+    document.getElementById('btnLeaderboard').onclick = () => {
+      renderLeaderboard();
+      document.getElementById('leaderboardModal').classList.remove('hidden');
     };
+    document.getElementById('btnCloseLeaderboard').onclick = () => {
+      document.getElementById('leaderboardModal').classList.add('hidden');
+    };
+    document.getElementById('btnResetCam').onclick = () => {
+      if (camera && controls) {
+        camera.position.copy(defaultCamPos);
+        controls.target.copy(defaultTarget);
+        controls.update();
+      }
+    };
+    document.getElementById('btnShowJoin').onclick = () => {
+      document.getElementById('joinBox').classList.toggle('hidden');
+    };
+    document.getElementById('btnCreateRoom').onclick = () => {
+      showToast('Room setup ready! Connect your Firebase config to sync 50+ students online.');
+    };
+    document.getElementById('btnJoinRoom').onclick = () => {
+      showToast('Join room ready! Connect your Firebase config to sync 50+ students online.');
+    };
+    document.getElementById('btnBankSoal').onclick = () => {
+      renderBankList();
+      document.getElementById('bankModal').classList.remove('hidden');
+    };
+    document.getElementById('btnCloseBank').onclick = () => {
+      document.getElementById('bankModal').classList.add('hidden');
+    };
+    document.getElementById('btnAddQuestion').onclick = () => {
+      const q = document.getElementById('newQText').value.trim();
+      const opts = [
+        document.getElementById('newQOpt0').value.trim(),
+        document.getElementById('newQOpt1').value.trim(),
+        document.getElementById('newQOpt2').value.trim(),
+        document.getElementById('newQOpt3').value.trim()
+      ];
+      const a = Number(document.getElementById('newQCorrect').value);
+      if (!q || opts.some(o => !o)) {
+        showToast('Please fill in the question and all 4 options.');
+        return;
+      }
+      questions.push({ q, opts, a });
+      ['newQText', 'newQOpt0', 'newQOpt1', 'newQOpt2', 'newQOpt3'].forEach(id => document.getElementById(id).value = '');
+      renderBankList();
+      showToast('Question added!');
+    };
+
+    window.addEventListener('load', () => {
+      initThreeScene();
+      renderLeaderboard();
+    });
   </script>
 </body>
 </html>
